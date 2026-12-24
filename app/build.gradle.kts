@@ -15,7 +15,7 @@ android {
         ?.ifEmpty { null }
         ?: listOf("arm64-v8a", "armeabi-v7a", "x86_64")
 
-    namespace = "com.mrtt.client"   
+    namespace = "app.crimson.vpn"   
     compileSdk = 35
     
     defaultConfig {
@@ -23,8 +23,8 @@ android {
         applicationId = "app.crimson.vpn"
         minSdk = 28
         targetSdk = 35
-        versionCode = 240
-        versionName = "2.40"
+        versionCode = 1000
+        versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -149,19 +149,6 @@ tasks.register<Exec>("buildNativeLibs") {
     )
 }
 
-val cascadeClientTasks = listOf("amd64", "arm64", "arm").map { arch ->
-    val asset = if (arch == "arm") "cascade-linux-armv7" else "cascade-linux-$arch"
-    tasks.register<Exec>("buildCascadeAsset_$arch") {
-        workingDir = rootDir.resolve("go_client")
-        environment("GOOS", "linux")
-        environment("GOARCH", arch)
-        environment("CGO_ENABLED", "0")
-        if (arch == "arm") environment("GOARM", "7")
-        commandLine("go", "build", "-mod=readonly", "-trimpath", "-ldflags=-s -w -checklinkname=0", "-o",
-            rootDir.resolve("app/src/main/assets/$asset").absolutePath, ".")
-    }
-}
-
 tasks.register<Exec>("buildMdtt") {
     group = "build"
     description = "Build MDTT (libmdtt.so and server assets) for TURN over DNS"
@@ -183,6 +170,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20250107")
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -195,9 +183,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
-    implementation("com.github.mwiede:jsch:0.2.26")
-    // Ключи ed25519 в JSch на Android работают только с Bouncy Castle.
-    implementation("org.bouncycastle:bcprov-jdk18on:1.85")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.google.zxing:core:3.5.3")
     implementation("androidx.webkit:webkit:1.12.1")
