@@ -15,6 +15,8 @@ import java.util.Locale
 import java.util.UUID
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 enum class PreferredMode(val key: String, val label: String) {
@@ -398,7 +400,7 @@ object CrimsonPrefs {
     private val _glassStyle = MutableStateFlow("liquid")
     val glassStyle: StateFlow<String> = _glassStyle.asStateFlow()
 
-    private val _glowLevel = MutableStateFlow(2)
+    private val _glowLevel = MutableStateFlow(1)
     val glowLevel: StateFlow<Int> = _glowLevel.asStateFlow()
 
     private val _orbStyle = MutableStateFlow("lens")
@@ -406,6 +408,21 @@ object CrimsonPrefs {
 
     private val _ambientParticles = MutableStateFlow(true)
     val ambientParticles: StateFlow<Boolean> = _ambientParticles.asStateFlow()
+
+    private val _amoledBlack = MutableStateFlow(false)
+    val amoledBlack: StateFlow<Boolean> = _amoledBlack.asStateFlow()
+
+    private val _bgStyle = MutableStateFlow("halo")
+    val bgStyle: StateFlow<String> = _bgStyle.asStateFlow()
+
+    private val _particleMode = MutableStateFlow("moving")
+    val particleMode: StateFlow<String> = _particleMode.asStateFlow()
+
+    private val _particleDensity = MutableStateFlow(1)
+    val particleDensity: StateFlow<Int> = _particleDensity.asStateFlow()
+
+    private val _particleSpeed = MutableStateFlow(1)
+    val particleSpeed: StateFlow<Int> = _particleSpeed.asStateFlow()
 
     fun ensureLoaded(context: Context) {
         if (loaded) return
@@ -423,9 +440,14 @@ object CrimsonPrefs {
             _autoReconnectOnDrop.value = p.getBoolean("auto_reconnect", true)
             _showSpeedInNotif.value = p.getBoolean("notif_speed", false)
             _glassStyle.value = p.getString("glass_style", "liquid") ?: "liquid"
-            _glowLevel.value = p.getInt("glow_level", 2).coerceIn(0, 3)
+            _glowLevel.value = p.getInt("glow_level", 1).coerceIn(0, 3)
             _orbStyle.value = p.getString("orb_style", "lens") ?: "lens"
             _ambientParticles.value = p.getBoolean("ambient_particles", true)
+            _amoledBlack.value = p.getBoolean("amoled_black", false)
+            _bgStyle.value = p.getString("bg_style", "halo") ?: "halo"
+            _particleMode.value = p.getString("particle_mode", "moving") ?: "moving"
+            _particleDensity.value = p.getInt("particle_density", 1).coerceIn(0, 2)
+            _particleSpeed.value = p.getInt("particle_speed", 1).coerceIn(0, 2)
             loaded = true
         }
     }
@@ -476,6 +498,21 @@ object CrimsonPrefs {
     fun setAmbientParticles(context: Context, v: Boolean) {
         _ambientParticles.value = v; edit(context) { putBoolean("ambient_particles", v) }
     }
+    fun setAmoledBlack(context: Context, v: Boolean) {
+        _amoledBlack.value = v; edit(context) { putBoolean("amoled_black", v) }
+    }
+    fun setBgStyle(context: Context, v: String) {
+        _bgStyle.value = v; edit(context) { putString("bg_style", v) }
+    }
+    fun setParticleMode(context: Context, v: String) {
+        _particleMode.value = v; edit(context) { putString("particle_mode", v) }
+    }
+    fun setParticleDensity(context: Context, v: Int) {
+        val c = v.coerceIn(0, 2); _particleDensity.value = c; edit(context) { putInt("particle_density", c) }
+    }
+    fun setParticleSpeed(context: Context, v: Int) {
+        val c = v.coerceIn(0, 2); _particleSpeed.value = c; edit(context) { putInt("particle_speed", c) }
+    }
 
     fun lastSeenChangelogVersion(context: Context): Int =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -487,18 +524,25 @@ object CrimsonPrefs {
 }
 
 object CrimsonBackup {
-    private const val PREFIX = "CRIMSON-BACKUP-V1:"
+    private const val PREFIX_V1 = "CRIMSON-BACKUP-V1:"
+    private const val PREFIX_V2 = "CRIMSON-BACKUP-V2:"
 
-    private fun deriveKey(password: String): SecretKeySpec {
+    private fun deriveKeyV1(password: String): SecretKeySpec {
         val hash = MessageDigest.getInstance("SHA-256").digest("crimson-bkp:$password".toByteArray(Charsets.UTF_8))
         return SecretKeySpec(hash, "AES")
+    }
+
+    private fun deriveKeyV2(password: String, salt: ByteArray): SecretKeySpec {
+        val spec = PBEKeySpec(password.toCharArray(), salt, 100_000, 256)
+        val keyBytes = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        return SecretKeySpec(keyBytes, "AES")
     }
 
     fun exportEncrypted(context: Context, password: String): String {
         AwgStore.ensureLoaded(context)
         LocationStore.ensureLoaded(context)
         val root = JSONObject().apply {
-            put("v", 1)
+            put("v", 2)
             val awgArr = JSONArray()
             AwgStore.profiles.value.forEach { awgArr.put(it.toJson()) }
             put("awg", awgArr)
@@ -507,21 +551,34 @@ object CrimsonBackup {
             put("locations", locArr)
         }
         val plain = root.toString().toByteArray(Charsets.UTF_8)
+        val salt = ByteArray(16).also(SecureRandom()::nextBytes)
         val nonce = ByteArray(12).also(SecureRandom()::nextBytes)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE, deriveKey(password), GCMParameterSpec(128, nonce))
+        cipher.init(Cipher.ENCRYPT_MODE, deriveKeyV2(password, salt), GCMParameterSpec(128, nonce))
         val enc = cipher.doFinal(plain)
-        return PREFIX + Base64.encodeToString(nonce + enc, Base64.NO_WRAP)
+        return PREFIX_V2 + Base64.encodeToString(salt + nonce + enc, Base64.NO_WRAP)
     }
 
     fun importEncrypted(context: Context, raw: String, password: String): Int {
         val text = raw.trim()
-        require(text.startsWith(PREFIX)) { "Неверный формат резервной копии CRIMSON" }
-        val bytes = Base64.decode(text.removePrefix(PREFIX), Base64.DEFAULT)
-        require(bytes.size >= 28) { "Повреждённая резервная копия" }
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, deriveKey(password), GCMParameterSpec(128, bytes, 0, 12))
-        val plain = cipher.doFinal(bytes, 12, bytes.size - 12).toString(Charsets.UTF_8)
+        val plain = when {
+            text.startsWith(PREFIX_V2) -> {
+                val bytes = Base64.decode(text.removePrefix(PREFIX_V2), Base64.DEFAULT)
+                require(bytes.size >= 44) { "Повреждённая резервная копия" }
+                val salt = bytes.copyOfRange(0, 16)
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, deriveKeyV2(password, salt), GCMParameterSpec(128, bytes, 16, 12))
+                cipher.doFinal(bytes, 28, bytes.size - 28).toString(Charsets.UTF_8)
+            }
+            text.startsWith(PREFIX_V1) -> {
+                val bytes = Base64.decode(text.removePrefix(PREFIX_V1), Base64.DEFAULT)
+                require(bytes.size >= 28) { "Повреждённая резервная копия" }
+                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+                cipher.init(Cipher.DECRYPT_MODE, deriveKeyV1(password), GCMParameterSpec(128, bytes, 0, 12))
+                cipher.doFinal(bytes, 12, bytes.size - 12).toString(Charsets.UTF_8)
+            }
+            else -> error("Неверный формат резервной копии CRIMSON")
+        }
         val obj = JSONObject(plain)
         var count = 0
         val awgArr = obj.optJSONArray("awg")

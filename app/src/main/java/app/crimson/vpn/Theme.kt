@@ -37,29 +37,47 @@ val MRTTTypography = Typography(
     headlineLarge = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 40.sp),
     headlineMedium = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 28.sp, lineHeight = 36.sp),
     headlineSmall = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, lineHeight = 32.sp),
-    titleLarge = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 21.sp, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.15.sp),
+    titleLarge = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 26.sp),
+    titleMedium = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.5.sp, lineHeight = 22.sp, letterSpacing = 0.1.sp),
     titleSmall = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
-    bodyLarge = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.2.sp),
-    bodyMedium = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.15.sp),
-    bodySmall = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.25.sp),
-    labelLarge = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
-    labelMedium = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.35.sp),
-    labelSmall = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
+    bodyLarge = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Normal, fontSize = 15.5.sp, lineHeight = 22.sp, letterSpacing = 0.15.sp),
+    bodyMedium = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
+    bodySmall = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.2.sp),
+    labelLarge = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Medium, fontSize = 13.5.sp, lineHeight = 18.sp, letterSpacing = 0.1.sp),
+    labelMedium = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp),
+    labelSmall = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 15.sp, letterSpacing = 0.35.sp),
 )
 
 data class CrimsonVisualConfig(
-    val glassStyle: String = "liquid",  // "liquid", "frosted", "flat"
-    val glowLevel: Int = 2,             // 0 = off, 1 = soft, 2 = bright, 3 = neon
-    val orbStyle: String = "lens",      // "lens", "rings", "neon"
-    val ambientParticles: Boolean = true,
+    val amoledBlack: Boolean = false,
+    val glassStyle: String = "liquid",    // "liquid", "frosted", "flat"
+    val glowLevel: Int = 1,               // 0 = off, 1 = subtle, 2 = medium, 3 = bright
+    val orbStyle: String = "lens",        // "lens", "rings", "neon"
+    val bgStyle: String = "halo",         // "clean", "halo", "aurora"
+    val particleMode: String = "moving",  // "off", "static", "moving"
+    val particleDensity: Int = 1,         // 0 = 12, 1 = 20, 2 = 30
+    val particleSpeed: Int = 1,           // 0 = slow, 1 = medium, 2 = fast
 ) {
     val glowFactor: Float
         get() = when (glowLevel) {
             0 -> 0f
             1 -> 0.55f
-            2 -> 1.0f
-            else -> 1.45f
+            2 -> 0.95f
+            else -> 1.35f
+        }
+
+    val particleCount: Int
+        get() = when (particleDensity) {
+            0 -> 12
+            2 -> 30
+            else -> 20
+        }
+
+    val particleVelocity: Float
+        get() = when (particleSpeed) {
+            0 -> 0.45f
+            2 -> 1.65f
+            else -> 0.95f
         }
 }
 
@@ -73,169 +91,191 @@ data class CrimsonThemeOption(
     val scheme: ColorScheme,
 )
 
-private val CrimsonClassicScheme = darkColorScheme(
-    primary = Color(0xFFE50914),
+// 1. Благородный приглушённый алый (не кислотный, не режет глаза)
+private val CrimsonRefinedScheme = darkColorScheme(
+    primary = Color(0xFFC41E30),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF3A090F),
-    onPrimaryContainer = Color(0xFFFFDAD8),
-    secondary = Color(0xFFFF2E43),
+    primaryContainer = Color(0xFF2D0D12),
+    onPrimaryContainer = Color(0xFFF6DADF),
+    secondary = Color(0xFFDF384A),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFF280C11),
-    onSecondaryContainer = Color(0xFFFFDAD8),
-    tertiary = Color(0xFFFFB74D),
-    onTertiary = Color(0xFF241400),
-    background = Color(0xFF070507),
-    onBackground = Color(0xFFF6F5F8),
-    surface = Color(0xFF110D10),
-    onSurface = Color(0xFFF6F5F8),
-    surfaceContainerLowest = Color(0xFF050406),
-    surfaceContainerLow = Color(0xFF0C090C),
-    surfaceContainer = Color(0xFF130F12),
-    surfaceContainerHigh = Color(0xFF1A1418),
-    surfaceContainerHighest = Color(0xFF231B20),
-    surfaceVariant = Color(0xFF1B1317),
-    onSurfaceVariant = Color(0xFF9A95A0),
-    outline = Color(0xFF6E2A33),
-    outlineVariant = Color(0xFF30181D),
-    error = Color(0xFFFF5252),
+    secondaryContainer = Color(0xFF210B0F),
+    onSecondaryContainer = Color(0xFFF6DADF),
+    tertiary = Color(0xFFD6A86E),
+    onTertiary = Color(0xFF211404),
+    background = Color(0xFF0A090B),
+    onBackground = Color(0xFFF2F2F5),
+    surface = Color(0xFF121115),
+    onSurface = Color(0xFFF2F2F5),
+    surfaceContainerLowest = Color(0xFF070608),
+    surfaceContainerLow = Color(0xFF0F0E12),
+    surfaceContainer = Color(0xFF151419),
+    surfaceContainerHigh = Color(0xFF1C1B21),
+    surfaceContainerHighest = Color(0xFF24232A),
+    surfaceVariant = Color(0xFF1A171B),
+    onSurfaceVariant = Color(0xFF8E8D96),
+    outline = Color(0xFF4F2B30),
+    outlineVariant = Color(0xFF282226),
+    error = Color(0xFFE55353),
     onError = Color.White,
     surfaceTint = Color.Transparent,
 )
 
-private val AmoledScheme = darkColorScheme(
-    primary = Color(0xFFE50914),
+// 2. Бледный дорогой серый / платиновый монохром («Пепел»)
+private val AshMonochromeScheme = darkColorScheme(
+    primary = Color(0xFFA8AFBD),
+    onPrimary = Color(0xFF0D0E12),
+    primaryContainer = Color(0xFF22252C),
+    onPrimaryContainer = Color(0xFFE8EBF2),
+    secondary = Color(0xFFC7CDD9),
+    onSecondary = Color(0xFF0D0E12),
+    secondaryContainer = Color(0xFF1A1C22),
+    onSecondaryContainer = Color(0xFFE8EBF2),
+    tertiary = Color(0xFF8E95A5),
+    onTertiary = Color(0xFF101216),
+    background = Color(0xFF0B0C0E),
+    onBackground = Color(0xFFECEEF2),
+    surface = Color(0xFF131518),
+    onSurface = Color(0xFFECEEF2),
+    surfaceContainerLowest = Color(0xFF08090B),
+    surfaceContainerLow = Color(0xFF101215),
+    surfaceContainer = Color(0xFF16181C),
+    surfaceContainerHigh = Color(0xFF1E2026),
+    surfaceContainerHighest = Color(0xFF262930),
+    surfaceVariant = Color(0xFF1B1D22),
+    onSurfaceVariant = Color(0xFF8B909B),
+    outline = Color(0xFF454A54),
+    outlineVariant = Color(0xFF262930),
+    error = Color(0xFFE06C75),
+    onError = Color.White,
+    surfaceTint = Color.Transparent,
+)
+
+// 3. Холодная сталь (серо-синий минимализм)
+private val SlateSteelScheme = darkColorScheme(
+    primary = Color(0xFF7B93B2),
+    onPrimary = Color(0xFF091019),
+    primaryContainer = Color(0xFF1B2430),
+    onPrimaryContainer = Color(0xFFE1EAF5),
+    secondary = Color(0xFF9CB4D4),
+    onSecondary = Color(0xFF091019),
+    secondaryContainer = Color(0xFF151C26),
+    onSecondaryContainer = Color(0xFFE1EAF5),
+    tertiary = Color(0xFF80B3A8),
+    onTertiary = Color(0xFF081915),
+    background = Color(0xFF090B0E),
+    onBackground = Color(0xFFEDF1F7),
+    surface = Color(0xFF11151B),
+    onSurface = Color(0xFFEDF1F7),
+    surfaceContainerLowest = Color(0xFF06080B),
+    surfaceContainerLow = Color(0xFF0E1218),
+    surfaceContainer = Color(0xFF141921),
+    surfaceContainerHigh = Color(0xFF1B212B),
+    surfaceContainerHighest = Color(0xFF232A36),
+    surfaceVariant = Color(0xFF181E27),
+    onSurfaceVariant = Color(0xFF8893A3),
+    outline = Color(0xFF3E4C5E),
+    outlineVariant = Color(0xFF232B36),
+    error = Color(0xFFE06C75),
+    onError = Color.White,
+    surfaceTint = Color.Transparent,
+)
+
+// 4. Глубокий винный рубин
+private val VelvetRubyScheme = darkColorScheme(
+    primary = Color(0xFFAD2048),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF2C060A),
-    onPrimaryContainer = Color(0xFFFFDAD8),
-    secondary = Color(0xFFFF3347),
+    primaryContainer = Color(0xFF2E0D18),
+    onPrimaryContainer = Color(0xFFF7DBE4),
+    secondary = Color(0xFFD43F6A),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFF1D070B),
-    onSecondaryContainer = Color(0xFFFFDAD8),
-    tertiary = Color(0xFFFFB74D),
-    onTertiary = Color(0xFF241400),
-    background = Color(0xFF000000),
-    onBackground = Color(0xFFF5F5F7),
-    surface = Color(0xFF08080A),
-    onSurface = Color(0xFFF5F5F7),
-    surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = Color(0xFF060608),
-    surfaceContainer = Color(0xFF0C0C0F),
-    surfaceContainerHigh = Color(0xFF131318),
-    surfaceContainerHighest = Color(0xFF1B1B22),
-    surfaceVariant = Color(0xFF110D0F),
-    onSurfaceVariant = Color(0xFF8E8E98),
-    outline = Color(0xFF5D232A),
-    outlineVariant = Color(0xFF241215),
-    error = Color(0xFFFF5252),
+    secondaryContainer = Color(0xFF220A13),
+    onSecondaryContainer = Color(0xFFF7DBE4),
+    tertiary = Color(0xFFD69CB0),
+    onTertiary = Color(0xFF240C15),
+    background = Color(0xFF0B080A),
+    onBackground = Color(0xFFF4EFF2),
+    surface = Color(0xFF140F12),
+    onSurface = Color(0xFFF4EFF2),
+    surfaceContainerLowest = Color(0xFF080507),
+    surfaceContainerLow = Color(0xFF100B0E),
+    surfaceContainer = Color(0xFF171115),
+    surfaceContainerHigh = Color(0xFF1F171C),
+    surfaceContainerHighest = Color(0xFF281E24),
+    surfaceVariant = Color(0xFF1C1419),
+    onSurfaceVariant = Color(0xFF948990),
+    outline = Color(0xFF522D3A),
+    outlineVariant = Color(0xFF2C1E24),
+    error = Color(0xFFE55353),
     onError = Color.White,
     surfaceTint = Color.Transparent,
 )
 
-private val NeonRubyScheme = darkColorScheme(
-    primary = Color(0xFFFF1744),
+// 5. Дымчатый аметист
+private val SmokedAmethystScheme = darkColorScheme(
+    primary = Color(0xFF8A63D2),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF3D0614),
-    onPrimaryContainer = Color(0xFFFFD8E1),
-    secondary = Color(0xFFFF4D73),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF2B0813),
-    onSecondaryContainer = Color(0xFFFFD8E1),
-    tertiary = Color(0xFFFF80AB),
-    onTertiary = Color(0xFF2B0613),
-    background = Color(0xFF090508),
-    onBackground = Color(0xFFF7F2F5),
-    surface = Color(0xFF140B10),
-    onSurface = Color(0xFFF7F2F5),
-    surfaceContainerLowest = Color(0xFF060305),
-    surfaceContainerLow = Color(0xFF0F080C),
-    surfaceContainer = Color(0xFF160D12),
-    surfaceContainerHigh = Color(0xFF1F1219),
-    surfaceContainerHighest = Color(0xFF291822),
-    surfaceVariant = Color(0xFF1E1018),
-    onSurfaceVariant = Color(0xFFA18E98),
-    outline = Color(0xFF7A263D),
-    outlineVariant = Color(0xFF361421),
-    error = Color(0xFFFF5252),
-    onError = Color.White,
-    surfaceTint = Color.Transparent,
-)
-
-private val VioletPulseScheme = darkColorScheme(
-    primary = Color(0xFF9333EA),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF2B0F47),
-    onPrimaryContainer = Color(0xFFEDD9FF),
-    secondary = Color(0xFFC084FC),
-    onSecondary = Color(0xFF1E0833),
-    secondaryContainer = Color(0xFF200C36),
-    onSecondaryContainer = Color(0xFFEDD9FF),
-    tertiary = Color(0xFFF472B6),
-    onTertiary = Color(0xFF2B081B),
-    background = Color(0xFF07050C),
-    onBackground = Color(0xFFF4F1FA),
-    surface = Color(0xFF100C18),
-    onSurface = Color(0xFFF4F1FA),
-    surfaceContainerLowest = Color(0xFF050309),
-    surfaceContainerLow = Color(0xFF0C0813),
-    surfaceContainer = Color(0xFF130E1D),
-    surfaceContainerHigh = Color(0xFF1B1429),
-    surfaceContainerHighest = Color(0xFF241C35),
-    surfaceVariant = Color(0xFF191326),
-    onSurfaceVariant = Color(0xFF9890AA),
-    outline = Color(0xFF56347A),
-    outlineVariant = Color(0xFF29193D),
-    error = Color(0xFFFF5C77),
-    onError = Color.White,
-    surfaceTint = Color.Transparent,
-)
-
-private val CyberCyanScheme = darkColorScheme(
-    primary = Color(0xFF00C2FF),
-    onPrimary = Color(0xFF001C26),
-    primaryContainer = Color(0xFF062C3B),
-    onPrimaryContainer = Color(0xFFD1F4FF),
-    secondary = Color(0xFF38BDF8),
-    onSecondary = Color(0xFF001C26),
-    secondaryContainer = Color(0xFF08222E),
-    onSecondaryContainer = Color(0xFFD1F4FF),
-    tertiary = Color(0xFF34D399),
-    onTertiary = Color(0xFF022418),
-    background = Color(0xFF04080C),
-    onBackground = Color(0xFFF0F7FA),
-    surface = Color(0xFF0B1118),
-    onSurface = Color(0xFFF0F7FA),
-    surfaceContainerLowest = Color(0xFF020508),
-    surfaceContainerLow = Color(0xFF080E14),
-    surfaceContainer = Color(0xFF0E161F),
-    surfaceContainerHigh = Color(0xFF15202B),
-    surfaceContainerHighest = Color(0xFF1C2A38),
-    surfaceVariant = Color(0xFF111C26),
-    onSurfaceVariant = Color(0xFF8AA0B0),
-    outline = Color(0xFF24576E),
-    outlineVariant = Color(0xFF142C38),
-    error = Color(0xFFFF5C77),
+    primaryContainer = Color(0xFF231838),
+    onPrimaryContainer = Color(0xFFEBE3FA),
+    secondary = Color(0xFFA786E6),
+    onSecondary = Color(0xFF160D26),
+    secondaryContainer = Color(0xFF1A122B),
+    onSecondaryContainer = Color(0xFFEBE3FA),
+    tertiary = Color(0xFFC492B8),
+    onTertiary = Color(0xFF240E1F),
+    background = Color(0xFF0A090D),
+    onBackground = Color(0xFFF2F0F7),
+    surface = Color(0xFF121018),
+    onSurface = Color(0xFFF2F0F7),
+    surfaceContainerLowest = Color(0xFF07060A),
+    surfaceContainerLow = Color(0xFF0F0D14),
+    surfaceContainer = Color(0xFF15131C),
+    surfaceContainerHigh = Color(0xFF1D1A26),
+    surfaceContainerHighest = Color(0xFF262230),
+    surfaceVariant = Color(0xFF1A1722),
+    onSurfaceVariant = Color(0xFF918CA0),
+    outline = Color(0xFF493D63),
+    outlineVariant = Color(0xFF282333),
+    error = Color(0xFFE55353),
     onError = Color.White,
     surfaceTint = Color.Transparent,
 )
 
 val CrimsonThemes = listOf(
-    CrimsonThemeOption("crimson", "CRIMSON", Color(0xFFE50914), Color(0xFF070507), CrimsonClassicScheme),
-    CrimsonThemeOption("amoled", "AMOLED", Color(0xFFE50914), Color(0xFF000000), AmoledScheme),
-    CrimsonThemeOption("ruby", "Neon Ruby", Color(0xFFFF1744), Color(0xFF090508), NeonRubyScheme),
-    CrimsonThemeOption("violet", "Violet Pulse", Color(0xFF9333EA), Color(0xFF07050C), VioletPulseScheme),
-    CrimsonThemeOption("cyan", "Cyber Cyan", Color(0xFF00C2FF), Color(0xFF04080C), CyberCyanScheme),
+    CrimsonThemeOption("crimson", "CRIMSON", Color(0xFFC41E30), Color(0xFF0A090B), CrimsonRefinedScheme),
+    CrimsonThemeOption("ash", "Пепел (Серый)", Color(0xFFA8AFBD), Color(0xFF0B0C0E), AshMonochromeScheme),
+    CrimsonThemeOption("slate", "Сталь", Color(0xFF7B93B2), Color(0xFF090B0E), SlateSteelScheme),
+    CrimsonThemeOption("ruby", "Рубин", Color(0xFFAD2048), Color(0xFF0B080A), VelvetRubyScheme),
+    CrimsonThemeOption("amethyst", "Аметист", Color(0xFF8A63D2), Color(0xFF0A090D), SmokedAmethystScheme),
 )
+
+/**
+ * Умный AMOLED: превращает тёмно-серый фон и подложки в настоящий #000000,
+ * но сохраняет выбранную палитру акцентов, свечение, стекло и обводки!
+ */
+private fun ColorScheme.withSmartAmoled(enabled: Boolean): ColorScheme {
+    if (!enabled) return this
+    return copy(
+        background = Color.Black,
+        surface = Color(0xFF050507),
+        surfaceContainerLowest = Color.Black,
+        surfaceContainerLow = Color(0xFF040406),
+        surfaceContainer = Color(0xFF08080A),
+        surfaceContainerHigh = Color(0xFF0F0F12),
+        surfaceContainerHighest = Color(0xFF16161B),
+    )
+}
 
 object MRTTColors {
     val connected = Color(0xFF4CAF50)
     val warning = Color(0xFFFFA726)
-    val terminalBg = Color(0xFF110F13)
-    val terminalBgDark = Color(0xFF08070A)
+    val terminalBg = Color(0xFF101014)
+    val terminalBgDark = Color(0xFF070709)
     val terminalText = Color(0xFFE4E4EA)
     val terminalGreen = Color(0xFF4CAF50)
-    val terminalBlue = Color(0xFF42A5F5)
-    val terminalRed = Color(0xFFFF4D5A)
-    val terminalCounter = Color(0xFFE50914)
+    val terminalBlue = Color(0xFF64B5F6)
+    val terminalRed = Color(0xFFE05260)
+    val terminalCounter = Color(0xFFC41E30)
 }
 
 @Composable
@@ -245,10 +285,10 @@ fun CrimsonTheme(
     content: @Composable () -> Unit,
 ) {
     val option = CrimsonThemes.firstOrNull { it.id == themeId } ?: CrimsonThemes.first()
-    val colorScheme = option.scheme
+    val colorScheme = option.scheme.withSmartAmoled(visualConfig.amoledBlack)
     val view = LocalView.current
     if (!view.isInEditMode) {
-        LaunchedEffect(view, themeId) {
+        LaunchedEffect(view, themeId, visualConfig.amoledBlack) {
             val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
             window.statusBarColor = Color.Transparent.toArgb()
             window.navigationBarColor = Color.Transparent.toArgb()

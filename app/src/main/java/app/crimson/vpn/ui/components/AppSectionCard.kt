@@ -25,8 +25,10 @@ import androidx.compose.ui.unit.dp
 import app.crimson.vpn.LocalCrimsonVisual
 
 /**
- * Zero-Cost Optical Liquid Glass (iOS-style specular reflection + bottom refraction + bevel rim).
- * Uses drawWithCache so ALL shaders are allocated once on layout — 0 FPS idle, ZERO real-time blur overhead!
+ * Дорогое дымчатое жидкое стекло (Smoked Obsidian Liquid Glass):
+ * - Глубокая тёмная тонировка без дешёвой молочной плёнки.
+ * - Ювелирная обводка 0.75dp с деликатным верхним отблеском.
+ * - Кэшируется в drawWithCache: 0 FPS в простое, ZERO blur lag!
  */
 @Composable
 internal fun Modifier.mrttGlass(shape: Shape, selected: Boolean = false): Modifier {
@@ -34,19 +36,21 @@ internal fun Modifier.mrttGlass(shape: Shape, selected: Boolean = false): Modifi
     val visual = LocalCrimsonVisual.current
     val glow = visual.glowFactor
     val style = visual.glassStyle
+    val amoled = visual.amoledBlack
 
     if (style == "flat") {
-        val bg = if (selected) colors.primaryContainer.copy(alpha = 0.65f) else colors.surfaceContainer
-        val borderCol = if (selected) colors.primary.copy(alpha = 0.65f) else colors.outlineVariant.copy(alpha = 0.55f)
+        val bg = if (selected) colors.surfaceContainerHigh else colors.surfaceContainer
+        val borderCol = if (selected) colors.primary.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.07f)
         return this
             .clip(shape)
             .background(bg, shape)
-            .border(if (selected) 1.dp else 0.75.dp, borderCol, shape)
+            .border(if (selected) 0.9.dp else 0.7.dp, borderCol, shape)
     }
 
     val isLiquid = style == "liquid"
     val primary = colors.primary
-    val secondary = colors.secondary
+    val topDark = if (amoled) Color(0xFF0A0A0D) else Color(0xFF15151A)
+    val botDark = if (amoled) Color(0xFF040406) else Color(0xFF0D0D11)
 
     return this
         .clip(shape)
@@ -54,61 +58,59 @@ internal fun Modifier.mrttGlass(shape: Shape, selected: Boolean = false): Modifi
             val w = size.width.coerceAtLeast(1f)
             val h = size.height.coerceAtLeast(1f)
 
-            // 1. Глубокая полупрозрачная основа стекла
+            // 1. Глубокая дымчатая база (никакой белёсой мути!)
             val baseBrush = if (selected) {
                 Brush.verticalGradient(
                     listOf(
-                        primary.copy(alpha = if (isLiquid) 0.24f else 0.18f),
-                        Color(0xFF140D11).copy(alpha = if (isLiquid) 0.72f else 0.88f),
+                        primary.copy(alpha = if (isLiquid) 0.14f else 0.11f),
+                        botDark.copy(alpha = if (isLiquid) 0.88f else 0.94f),
                     )
                 )
             } else {
                 Brush.verticalGradient(
                     listOf(
-                        Color.White.copy(alpha = if (isLiquid) 0.085f else 0.055f),
-                        Color(0xFF0E0B0E).copy(alpha = if (isLiquid) 0.68f else 0.86f),
+                        topDark.copy(alpha = if (isLiquid) 0.84f else 0.93f),
+                        botDark.copy(alpha = if (isLiquid) 0.90f else 0.96f),
                     )
                 )
             }
 
-            // 2. Верхний оптический блик (specular highlight) — даёт эффект жидкого стекла
-            val specularBrush = if (isLiquid) {
+            // 2. Очень деликатный шёлковый блик вдоль верхней кромки (как у тонированного стекла)
+            val sheenBrush = if (isLiquid) {
                 Brush.radialGradient(
                     colors = listOf(
-                        Color.White.copy(alpha = (0.14f * (0.6f + 0.4f * glow)).coerceAtMost(0.24f)),
+                        Color.White.copy(alpha = if (selected) 0.065f else 0.048f),
                         Color.Transparent,
                     ),
-                    center = Offset(w * 0.26f, -h * 0.18f),
-                    radius = w * 0.85f,
+                    center = Offset(w * 0.25f, -h * 0.25f),
+                    radius = w * 0.75f,
                 )
             } else null
 
-            // 3. Нижнее внутреннее преломление акцента (refraction tint)
-            val refractionBrush = if (isLiquid && glow > 0.01f) {
+            // 3. Еле заметное нижнее преломление акцента (только если включено свечение)
+            val tintBrush = if (isLiquid && glow > 0.05f) {
                 Brush.radialGradient(
                     colors = listOf(
-                        (if (selected) secondary else primary).copy(alpha = (if (selected) 0.20f else 0.09f) * glow),
+                        primary.copy(alpha = (if (selected) 0.12f else 0.045f) * glow),
                         Color.Transparent,
                     ),
-                    center = Offset(w * 0.78f, h * 1.18f),
-                    radius = w * 0.78f,
+                    center = Offset(w * 0.80f, h * 1.15f),
+                    radius = w * 0.65f,
                 )
             } else null
 
             onDrawBehind {
                 drawRect(baseBrush)
-                specularBrush?.let { drawRect(it) }
-                refractionBrush?.let { drawRect(it) }
+                sheenBrush?.let { drawRect(it) }
+                tintBrush?.let { drawRect(it) }
             }
         }
         .border(
-            width = if (selected) 1.1.dp else 0.85.dp,
+            width = if (selected) 0.9.dp else 0.75.dp,
             brush = Brush.verticalGradient(
                 listOf(
-                    if (selected) secondary.copy(alpha = (0.65f + 0.15f * glow).coerceAtMost(0.9f))
-                    else Color.White.copy(alpha = if (isLiquid) 0.24f else 0.13f),
-                    if (selected) primary.copy(alpha = 0.25f)
-                    else primary.copy(alpha = if (isLiquid) (0.14f * glow).coerceAtMost(0.28f) else 0.07f),
+                    if (selected) primary.copy(alpha = 0.58f) else Color.White.copy(alpha = if (isLiquid) 0.12f else 0.08f),
+                    if (selected) primary.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.025f),
                 )
             ),
             shape = shape,
@@ -124,7 +126,7 @@ fun AppSectionCard(
     color: Color? = null,
     shadowElevation: Dp? = null,
     tonalElevation: Dp? = null,
-    shape: Shape = RoundedCornerShape(24.dp),
+    shape: Shape = RoundedCornerShape(22.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val glass = color == null && border == null

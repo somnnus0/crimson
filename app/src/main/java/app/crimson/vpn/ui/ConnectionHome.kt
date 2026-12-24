@@ -501,7 +501,7 @@ internal fun ConnectionHome(
                 modifier = Modifier
                     .weight(1f)
                     .height(60.dp)
-                    .mrttGlass(dockShape, selected = running),
+                    .mrttGlass(dockShape, selected = false),
                 shape = dockShape,
                 color = Color.Transparent,
             ) {
@@ -540,7 +540,7 @@ internal fun ConnectionHome(
                 onClick = ::pasteKeyFromClipboard,
                 modifier = Modifier
                     .size(60.dp)
-                    .mrttGlass(dockShape, selected = true),
+                    .mrttGlass(dockShape, selected = false),
                 shape = dockShape,
                 color = Color.Transparent,
             ) {
@@ -548,8 +548,8 @@ internal fun ConnectionHome(
                     Icon(
                         imageVector = Icons.Filled.ContentPaste,
                         contentDescription = "Вставить ключ",
-                        tint = colors.secondary,
-                        modifier = Modifier.size(23.dp),
+                        tint = colors.onSurface.copy(alpha = 0.88f),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }

@@ -23,8 +23,8 @@ android {
         applicationId = "app.crimson.vpn"
         minSdk = 28
         targetSdk = 35
-        versionCode = 1101
-        versionName = "1.1.1"
+        versionCode = 1200
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

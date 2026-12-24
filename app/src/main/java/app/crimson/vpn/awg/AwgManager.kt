@@ -128,6 +128,7 @@ object AwgManager {
     @Volatile
     private var appContextRef: Context? = null
 
+    @Synchronized
     fun start(context: Context, profile: AwgProfile) {
         val app = context.applicationContext
         appContextRef = app
@@ -279,6 +280,7 @@ object AwgManager {
         }
     }
 
+    @Synchronized
     fun stop(context: Context) {
         val app = context.applicationContext
         val hadActive = _running.value || _isConnecting.value || process != null

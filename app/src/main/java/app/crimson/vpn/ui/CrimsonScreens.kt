@@ -401,7 +401,11 @@ internal fun CrimsonSettingsScreen(
     val glassStyle by CrimsonPrefs.glassStyle.collectAsStateWithLifecycle()
     val glowLevel by CrimsonPrefs.glowLevel.collectAsStateWithLifecycle()
     val orbStyle by CrimsonPrefs.orbStyle.collectAsStateWithLifecycle()
-    val ambientParticles by CrimsonPrefs.ambientParticles.collectAsStateWithLifecycle()
+    val amoledBlack by CrimsonPrefs.amoledBlack.collectAsStateWithLifecycle()
+    val bgStyle by CrimsonPrefs.bgStyle.collectAsStateWithLifecycle()
+    val particleMode by CrimsonPrefs.particleMode.collectAsStateWithLifecycle()
+    val particleDensity by CrimsonPrefs.particleDensity.collectAsStateWithLifecycle()
+    val particleSpeed by CrimsonPrefs.particleSpeed.collectAsStateWithLifecycle()
     val compactHome by CrimsonPrefs.compactHome.collectAsStateWithLifecycle()
     val reducedMotion by CrimsonPrefs.reducedMotion.collectAsStateWithLifecycle()
     val haptics by CrimsonPrefs.hapticsEnabled.collectAsStateWithLifecycle()
@@ -594,8 +598,36 @@ internal fun CrimsonSettingsScreen(
                 ModeChip("Неон", orbStyle == "neon", Modifier.weight(1f)) { CrimsonPrefs.setOrbStyle(context, "neon") }
             }
 
-            SettingSwitch("Атмосферные частицы на фоне", "Лёгкий звёздный фон (0 FPS, без расхода батареи)", ambientParticles) {
-                CrimsonPrefs.setAmbientParticles(context, it)
+            SettingSwitch("Умный AMOLED (True Black)", "Делает тёмно-серый фон настоящим #000000, сохраняя цвета, стекло и свечение", amoledBlack) {
+                CrimsonPrefs.setAmoledBlack(context, it)
+            }
+            Text("Стиль фона", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModeChip("Чистый", bgStyle == "clean", Modifier.weight(1f)) { CrimsonPrefs.setBgStyle(context, "clean") }
+                ModeChip("Ореол", bgStyle == "halo", Modifier.weight(1f)) { CrimsonPrefs.setBgStyle(context, "halo") }
+                ModeChip("Сияние", bgStyle == "aurora", Modifier.weight(1f)) { CrimsonPrefs.setBgStyle(context, "aurora") }
+            }
+            Text("Частицы на фоне", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModeChip("Выкл", particleMode == "off", Modifier.weight(1f)) { CrimsonPrefs.setParticleMode(context, "off") }
+                ModeChip("Статика", particleMode == "static", Modifier.weight(1f)) { CrimsonPrefs.setParticleMode(context, "static") }
+                ModeChip("Движение", particleMode == "moving", Modifier.weight(1f)) { CrimsonPrefs.setParticleMode(context, "moving") }
+            }
+            if (particleMode != "off") {
+                Text("Плотность частиц", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModeChip("Мало", particleDensity == 0, Modifier.weight(1f)) { CrimsonPrefs.setParticleDensity(context, 0) }
+                    ModeChip("Средне", particleDensity == 1, Modifier.weight(1f)) { CrimsonPrefs.setParticleDensity(context, 1) }
+                    ModeChip("Много", particleDensity == 2, Modifier.weight(1f)) { CrimsonPrefs.setParticleDensity(context, 2) }
+                }
+            }
+            if (particleMode == "moving") {
+                Text("Скорость движения", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ModeChip("Плавно", particleSpeed == 0, Modifier.weight(1f)) { CrimsonPrefs.setParticleSpeed(context, 0) }
+                    ModeChip("Средне", particleSpeed == 1, Modifier.weight(1f)) { CrimsonPrefs.setParticleSpeed(context, 1) }
+                    ModeChip("Быстро", particleSpeed == 2, Modifier.weight(1f)) { CrimsonPrefs.setParticleSpeed(context, 2) }
+                }
             }
             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
             SettingSwitch("Компактный главный экран", "Скрывает график скорости для максимальной лаконичности", compactHome) {
@@ -716,6 +748,28 @@ internal fun CrimsonSettingsScreen(
                 Column(Modifier.weight(1f)) {
                     Text("Расширенные настройки Обхода БС", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text("VK Teams / MAX, TCP или UDP, SRTP, капча", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                }
+                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant)
+            }
+        }
+
+        // 7. Бот Telegram
+        AppSectionCard {
+            Row(
+                modifier = Modifier.fillMaxWidth().clickable {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://t.me/fi_panel_42_bot")).apply {
+                                addCategory(Intent.CATEGORY_BROWSABLE)
+                            }
+                        )
+                    }
+                },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Telegram-бот @fi_panel_42_bot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("Ключи, приглашения, статус сервера и продление", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 }
                 Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant)
             }
