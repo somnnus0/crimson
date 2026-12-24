@@ -186,7 +186,6 @@ class TunnelService : Service() {
                     !TunnelManager.isReconnecting.value) return START_NOT_STICKY
             }
             "DEPLOY_CANCEL" -> {
-                if (!app.crimson.vpn.ui.DeploymentQueue.stopActive()) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                 }
             }
