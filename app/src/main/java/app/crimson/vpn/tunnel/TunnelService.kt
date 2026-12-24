@@ -186,8 +186,7 @@ class TunnelService : Service() {
                     !TunnelManager.isReconnecting.value) return START_NOT_STICKY
             }
             "DEPLOY_CANCEL" -> {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                }
+                stopForeground(STOP_FOREGROUND_REMOVE)
             }
             "DEPLOY_STOP" -> {
                 // Туннель, который сейчас подключается или переподключается, деплой не трогает.
