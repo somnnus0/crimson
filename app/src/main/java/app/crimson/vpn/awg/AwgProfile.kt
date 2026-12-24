@@ -366,7 +366,7 @@ object AwgStore {
     private val _customDns = MutableStateFlow("")
     val customDns: StateFlow<String> = _customDns.asStateFlow()
 
-    private val _customMtu = MutableStateFlow(1280)
+    private val _customMtu = MutableStateFlow(1360)
     val customMtu: StateFlow<Int> = _customMtu.asStateFlow()
 
     fun ensureLoaded(context: Context) {
@@ -387,7 +387,7 @@ object AwgStore {
             _autoNetworkSwitch.value = prefs.getBoolean(KEY_AUTO_NET, false)
             _dnsPreset.value = prefs.getString(KEY_DNS_PRESET, CrimsonDnsPreset.ADGUARD_VPS) ?: CrimsonDnsPreset.ADGUARD_VPS
             _customDns.value = prefs.getString(KEY_CUSTOM_DNS, "") ?: ""
-            _customMtu.value = prefs.getInt(KEY_CUSTOM_MTU, 1280).coerceIn(1200, 1420)
+            _customMtu.value = prefs.getInt(KEY_CUSTOM_MTU, 1360).coerceIn(1200, 1420)
             initialized = true
         }
     }

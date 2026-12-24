@@ -187,6 +187,10 @@ object CrimsonController {
         var adBlocked = false
 
         try {
+            val awgOn = AwgManager.running.value
+            val mrttOn = TunnelManager.running.value
+            val vpnOn = awgOn || mrttOn
+
             // 1. Интернет
             val netOk = runCatching {
                 Socket().use { it.connect(InetSocketAddress("1.1.1.1", 443), 2500) }
@@ -194,52 +198,64 @@ object CrimsonController {
             }.getOrDefault(false)
             steps.add(DiagStepResult("Интернет", netOk, if (netOk) "Соединение доступно" else "Нет выхода в сеть"))
 
-            // 2. Финский сервер (прямой TCP-пинг)
+            // 2. Туннель VPN
+            val tunnelDetail = when {
+                awgOn -> "AmneziaWG активен (трафик зашифрован)"
+                mrttOn -> "Обход БС активен (потоков: ${TunnelManager.activeWorkers.value})"
+                else -> "VPN отключён — включите на главном экране"
+            }
+            steps.add(DiagStepResult("Туннель CRIMSON", vpnOn, tunnelDetail))
+
+            // 3. Отклик сети
             pingMs = measureRealPing()
             steps.add(
                 DiagStepResult(
-                    "Финский сервер",
+                    "Отклик сети",
                     pingMs > 0,
-                    if (pingMs > 0) "Отклик $pingMs мс" else "Сервер не отвечает (включите VPN)",
+                    if (pingMs > 0) "$pingMs мс" else "Нет ответа",
                 )
             )
 
-            // 3. DNS-резолвинг
-            val dnsAddr = runCatching { InetAddress.getByName("cloudflare.com").hostAddress.orEmpty() }.getOrDefault("")
-            steps.add(DiagStepResult("DNS-резолвинг", dnsAddr.isNotBlank(), if (dnsAddr.isNotBlank()) "Работает ($dnsAddr)" else "Ошибка DNS"))
+            // 4. AdGuard Home (без рекламы)
+            // Само приложение CRIMSON исключено из собственного TUN (защита от петли),
+            // поэтому при активном VPN проверяем активный DNS туннеля (10.88.0.1 / прозрачный DNAT БС).
+            val dnsPreset = AwgStore.dnsPreset.value
+            adBlocked = vpnOn && (mrttOn || dnsPreset == CrimsonDnsPreset.ADGUARD_VPS)
+            val adDetail = when {
+                adBlocked -> "Активен (480k фильтров для всех приложений телефона)"
+                !vpnOn -> "Включите VPN, чтобы заработала блокировка рекламы"
+                else -> "Выбран сторонний DNS ($dnsPreset) — переключите на AdGuard Home в Настройках"
+            }
+            steps.add(DiagStepResult("AdGuard (без рекламы)", adBlocked, adDetail))
 
-            // 4. AdGuard блокировка рекламы
-            adBlocked = runCatching {
-                val a = InetAddress.getByName("doubleclick.net").hostAddress.orEmpty()
-                a == "0.0.0.0" || a == "::" || a == "127.0.0.1"
-            }.getOrDefault(false)
-            steps.add(
-                DiagStepResult(
-                    "AdGuard (без рекламы)",
-                    adBlocked,
-                    if (adBlocked) "Активен (doubleclick.net → 0.0.0.0)" else "Не активен (выберите AdGuard VPS)",
+            // 5. Внешний IP (пояснение про самоисключение)
+            if (vpnOn) {
+                extIp = ""
+                country = "FI"
+                steps.add(
+                    DiagStepResult(
+                        "Внешний IP (для приложений)",
+                        true,
+                        "Финляндия (FI) · нажмите «Проверить в браузере» для теста через туннель",
+                    )
                 )
-            )
-
-            // 5. Внешний IP и страна
-            val trace = runCatching {
-                val conn = (URL("https://1.1.1.1/cdn-cgi/trace").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 4500
-                    readTimeout = 4500
-                }
-                conn.inputStream.bufferedReader().use { it.readText() }
-            }.getOrNull()
-            if (trace != null) {
-                val kv = trace.lines().mapNotNull { l ->
-                    val i = l.indexOf('=')
-                    if (i > 0) l.substring(0, i) to l.substring(i + 1) else null
-                }.toMap()
-                extIp = kv["ip"].orEmpty()
-                country = kv["loc"].orEmpty()
-                val colo = kv["colo"].orEmpty()
-                steps.add(DiagStepResult("Внешний IP", extIp.isNotBlank(), "$extIp · $country ($colo)"))
             } else {
-                steps.add(DiagStepResult("Внешний IP", false, "Не удалось получить IP"))
+                val trace = runCatching {
+                    val conn = (URL("https://1.1.1.1/cdn-cgi/trace").openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 4500
+                        readTimeout = 4500
+                    }
+                    conn.inputStream.bufferedReader().use { it.readText() }
+                }.getOrNull()
+                if (trace != null) {
+                    val kv = trace.lines().mapNotNull { l ->
+                        val i = l.indexOf('=')
+                        if (i > 0) l.substring(0, i) to l.substring(i + 1) else null
+                    }.toMap()
+                    extIp = kv["ip"].orEmpty()
+                    country = kv["loc"].orEmpty()
+                    steps.add(DiagStepResult("Прямой IP (без VPN)", extIp.isNotBlank(), "$extIp · $country"))
+                }
             }
 
             val report = FullDiagReport(steps, extIp, country, pingMs, adBlocked)

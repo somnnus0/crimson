@@ -183,7 +183,7 @@ object AwgManager {
                 // Battery & thermal optimization for Go runtime on mobile SoC
                 pb.environment()["GOGC"] = if (ecoMode) "300" else "200"
                 pb.environment()["GOMEMLIMIT"] = "48MiB"
-                pb.environment()["GOMAXPROCS"] = "2"
+                pb.environment()["GOMAXPROCS"] = if (ecoMode) "3" else "4"
 
                 proc = pb.start()
                 process = proc
