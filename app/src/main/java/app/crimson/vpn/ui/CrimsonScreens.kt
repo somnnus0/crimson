@@ -7,6 +7,12 @@ import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -542,8 +548,9 @@ internal fun CrimsonSettingsScreen(
         CollapsibleCard(
             icon = Icons.Filled.Palette,
             title = "Темы, свечение и жидкое стекло",
-            subtitle = "Liquid Glass, яркость свечения, стиль кнопки, 5 палитр",
+            subtitle = "Живое превью: палитры, AMOLED, стекло, свечение, частицы",
         ) {
+            CustomizationLivePreview()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CrimsonThemes.forEach { t ->
                     val sel = themeId == t.id
@@ -808,7 +815,11 @@ private fun CollapsibleCard(
                 tint = colors.onSurfaceVariant,
             )
         }
-        AnimatedVisibility(visible = expanded) {
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+            exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(140)),
+        ) {
             Column(
                 modifier = Modifier.padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1058,4 +1069,93 @@ internal fun WhatsNewDialog(versionName: String, notes: String, onClose: () -> U
             TextButton(onClick = onClose) { Text("Отлично", color = colors.secondary, fontWeight = FontWeight.Bold) }
         },
     )
+}
+
+
+@Composable
+private fun CustomizationLivePreview() {
+    val colors = MaterialTheme.colorScheme
+    val visual = LocalCrimsonVisual.current
+    val shape = RoundedCornerShape(20.dp)
+    val dockShape = RoundedCornerShape(14.dp)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(146.dp)
+            .clip(shape)
+            .background(colors.background)
+            .border(0.85.dp, Color.White.copy(alpha = 0.12f), shape),
+    ) {
+        // Мини-фон с текущим стилем ореола/сияния и частицами
+        androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val glow = visual.glowFactor
+            if (glow > 0.01f && visual.bgStyle != "clean") {
+                drawRect(
+                    brush = androidx.compose.ui.graphics.Brush.radialGradient(
+                        listOf(colors.primary.copy(alpha = (0.24f * glow).coerceAtMost(0.42f)), Color.Transparent),
+                        androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.42f),
+                        w * 0.72f,
+                    )
+                )
+            }
+            if (visual.particleMode != "off") {
+                val n = (visual.particleCount / 2).coerceAtLeast(6)
+                for (i in 0 until n) {
+                    val fx = ((i * 67 + 13) % 94 + 3) / 100f
+                    val fy = ((i * 37 + 9) % 86 + 7) / 100f
+                    drawCircle(
+                        color = if (i % 4 == 0) colors.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.22f),
+                        radius = if (i % 3 == 0) 2.2f else 1.4f,
+                        center = androidx.compose.ui.geometry.Offset(w * fx, h * fy),
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "Превью в реальном времени",
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurfaceVariant,
+            )
+
+            ConnectionOrb(
+                connected = true,
+                busy = false,
+                label = "Превью",
+                reducedMotion = true,
+                modifier = Modifier.size(66.dp),
+                onClick = {},
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(34.dp)
+                    .mrttGlass(dockShape, selected = false)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CountryFlagBadge("FI", size = 18.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = "Финляндия · Авто",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant, modifier = Modifier.size(15.dp))
+            }
+        }
+    }
 }

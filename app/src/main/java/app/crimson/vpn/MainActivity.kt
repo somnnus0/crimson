@@ -15,6 +15,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -413,7 +422,7 @@ fun MainScreen(settingsStore: SettingsStore) {
     Box(modifier = Modifier.fillMaxSize()) {
         // Оптимизированный фон + движущиеся частицы (работают ТОЛЬКО на главном экране в RESUMED)
         AppBackdrop(
-            animateParticles = currentScreen == ScreenId.HOME,
+            animateParticles = currentScreen == ScreenId.HOME || currentScreen == ScreenId.SETTINGS,
             modifier = Modifier.matchParentSize(),
         )
 
@@ -488,8 +497,33 @@ fun MainScreen(settingsStore: SettingsStore) {
                     .padding(padding)
                     .consumeWindowInsets(padding)
             ) {
-                screenStateHolder.SaveableStateProvider(currentScreen) {
-                    when (currentScreen) {
+                AnimatedContent(
+                    targetState = currentScreen,
+                    transitionSpec = {
+                        val enteringSub = targetState != ScreenId.HOME && initialState == ScreenId.HOME
+                        val returningHome = targetState == ScreenId.HOME && initialState != ScreenId.HOME
+                        when {
+                            enteringSub -> (
+                                slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 3 } +
+                                    fadeIn(tween(220))
+                                ) togetherWith (
+                                slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 8 } +
+                                    fadeOut(tween(180))
+                                )
+                            returningHome -> (
+                                slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } +
+                                    fadeIn(tween(200))
+                                ) togetherWith (
+                                slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 3 } +
+                                    fadeOut(tween(180))
+                                )
+                            else -> fadeIn(tween(200)) togetherWith fadeOut(tween(160))
+                        }
+                    },
+                    label = "screen_transition",
+                ) { screen ->
+                screenStateHolder.SaveableStateProvider(screen) {
+                    when (screen) {
                         ScreenId.HOME -> ConnectionHome(
                             settingsStore = settingsStore,
                             openLocations = { currentScreen = ScreenId.LOCATIONS },
@@ -528,6 +562,7 @@ fun MainScreen(settingsStore: SettingsStore) {
                             SettingsTab(settingsStore, currentTransport, transportDetails, vkTeamsCreds)
                         }
                     }
+                }
                 }
             }
         }
@@ -610,16 +645,20 @@ private fun AppBackdrop(
     val alphas = remember(count) { FloatArray(count) { i -> if (i % 4 == 0) 0.24f else 0.12f } }
     val rates = remember(count) { FloatArray(count) { i -> 0.55f + (i % 5) * 0.22f } }
 
-    var phase by remember { mutableFloatStateOf(0f) }
+    val phaseState = remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(lifecycle, moving, speed) {
         if (!moving) return@LaunchedEffect
-        val eco = AwgStore.ecoMode.value
-        val frameDelayMs = if (eco) 48L else 33L // ~21 FPS в Эко / 30 FPS в обычном
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastNs = 0L
             while (true) {
-                phase = (phase + 0.0022f * speed) % 1000f
-                delay(frameDelayMs)
+                withFrameNanos { nowNs ->
+                    if (lastNs != 0L) {
+                        val dtSec = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                        phaseState.floatValue = (phaseState.floatValue + dtSec * 0.075f * speed) % 1000f
+                    }
+                    lastNs = nowNs
+                }
             }
         }
     }
@@ -661,7 +700,7 @@ private fun AppBackdrop(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
-                val t = phase
+                val t = phaseState.floatValue
                 for (i in 0 until count) {
                     val yNorm = (seedsY[i] - t * rates[i] * 0.35f)
                     val wrappedY = ((yNorm % 1f) + 1f) % 1f
