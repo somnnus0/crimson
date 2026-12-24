@@ -23,8 +23,8 @@ android {
         applicationId = "app.crimson.vpn"
         minSdk = 28
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 240
+        versionName = "2.40"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -147,19 +147,6 @@ tasks.register<Exec>("buildNativeLibs") {
         providers.gradleProperty("targetAbis").orNull?.replace(',', ' ')
             ?: "arm64-v8a armeabi-v7a x86_64",
     )
-}
-
-val linuxServerTasks = listOf("amd64", "arm64", "arm").map { arch ->
-    val asset = if (arch == "arm") "server-linux-armv7" else "server-linux-$arch"
-    tasks.register<Exec>("buildServerAsset_$arch") {
-        workingDir = rootDir
-        environment("GOOS", "linux")
-        environment("GOARCH", arch)
-        environment("CGO_ENABLED", "0")
-        if (arch == "arm") environment("GOARM", "7")
-        commandLine("go", "build", "-mod=readonly", "-trimpath", "-o",
-            rootDir.resolve("app/src/main/assets/$asset").absolutePath, "./server")
-    }
 }
 
 val cascadeClientTasks = listOf("amd64", "arm64", "arm").map { arch ->

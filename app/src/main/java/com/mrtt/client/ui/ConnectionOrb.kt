@@ -1,7 +1,6 @@
 package com.mrtt.client
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -40,10 +39,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Battery-friendly CRIMSON Power Core:
- * - Zero GPU frame loop when disconnected (0 FPS idle).
- * - Smooth lightweight Compose transition ONLY while connecting.
- * - Clean precision crimson double-bezel glow when connected.
+ * Ultra-low-power CRIMSON Power Core:
+ * - 0 FPS / 0% GPU both when disconnected AND when steadily connected!
+ * - Lightweight rotating crimson arc ONLY during the few seconds of handshake.
  */
 @Composable
 internal fun ConnectionOrb(
@@ -66,9 +64,9 @@ internal fun ConnectionOrb(
         targetValue = when {
             connected -> colors.primary
             busy -> colors.secondary
-            else -> Color(0xFF3A2428)
+            else -> Color(0xFF3A2227)
         },
-        animationSpec = tween(320),
+        animationSpec = tween(260),
         label = "core_ring",
     )
 
@@ -78,7 +76,7 @@ internal fun ConnectionOrb(
             busy -> colors.secondary
             else -> Color(0xFFD6D6DC)
         },
-        animationSpec = tween(260),
+        animationSpec = tween(240),
         label = "core_glyph",
     )
 
@@ -88,25 +86,10 @@ internal fun ConnectionOrb(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1350, easing = LinearEasing),
+                animation = tween(durationMillis = 1250, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "spin_deg",
-        ).value
-    } else {
-        0f
-    }
-
-    val activeHaloAlpha = if (connected) {
-        val transition = rememberInfiniteTransition(label = "core_breathe")
-        transition.animateFloat(
-            initialValue = 0.22f,
-            targetValue = 0.42f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
-                repeatMode = RepeatMode.Reverse,
-            ),
-            label = "halo_alpha",
         ).value
     } else {
         0f
@@ -132,14 +115,13 @@ internal fun ConnectionOrb(
             val cy = size.height / 2f
             val outerR = size.minDimension * 0.40f
 
-            // Ambient crimson halo ONLY when connected or connecting
             if (connected || busy) {
-                val glowAlpha = if (connected) activeHaloAlpha else 0.26f
+                val glowAlpha = if (connected) 0.34f else 0.24f
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
                             colors.primary.copy(alpha = glowAlpha),
-                            colors.primary.copy(alpha = glowAlpha * 0.35f),
+                            colors.primary.copy(alpha = glowAlpha * 0.30f),
                             Color.Transparent,
                         ),
                         center = Offset(cx, cy),
@@ -150,10 +132,9 @@ internal fun ConnectionOrb(
                 )
             }
 
-            // Outer recessed carbon ring
             drawCircle(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFF1A1417), Color(0xFF0E0B0D)),
+                    colors = listOf(Color(0xFF1A1316), Color(0xFF0D0A0C)),
                     startY = cy - outerR,
                     endY = cy + outerR,
                 ),
@@ -161,7 +142,6 @@ internal fun ConnectionOrb(
                 center = Offset(cx, cy),
             )
 
-            // Outer metallic/crimson bezel stroke
             drawCircle(
                 brush = Brush.verticalGradient(
                     colors = if (connected) {
@@ -177,12 +157,11 @@ internal fun ConnectionOrb(
                 style = Stroke(width = if (connected) 2.2.dp.toPx() else 1.4.dp.toPx()),
             )
 
-            // Inner core disc
             val innerR = outerR * 0.84f
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = if (connected) {
-                        listOf(Color(0xFF3E0A12), Color(0xFF1A090C), Color(0xFF100B0D))
+                        listOf(Color(0xFF420A13), Color(0xFF1A090C), Color(0xFF100B0D))
                     } else {
                         listOf(Color(0xFF1D171A), Color(0xFF120F11), Color(0xFF0B0A0C))
                     },
@@ -193,15 +172,13 @@ internal fun ConnectionOrb(
                 center = Offset(cx, cy),
             )
 
-            // Subtle inner precision track
             drawCircle(
-                color = if (connected) colors.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f),
+                color = if (connected) colors.primary.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.06f),
                 radius = innerR,
                 center = Offset(cx, cy),
                 style = Stroke(width = 1.dp.toPx()),
             )
 
-            // Rotating crimson progress arc when connecting
             if (busy) {
                 val arcR = outerR * 1.07f
                 drawArc(
@@ -218,7 +195,6 @@ internal fun ConnectionOrb(
                 )
             }
 
-            // Crisp Power Glyph
             val gR = outerR * 0.31f
             val strokeW = (outerR * 0.062f).coerceAtLeast(3.dp.toPx())
             drawArc(
@@ -241,7 +217,6 @@ internal fun ConnectionOrb(
     }
 }
 
-/** Crisp geometric CRIMSON shield emblem for top bar & drawer header */
 @Composable
 internal fun CrimsonShieldLogo(size: Dp = 32.dp) {
     val primary = MaterialTheme.colorScheme.primary
@@ -275,7 +250,6 @@ internal fun CrimsonShieldLogo(size: Dp = 32.dp) {
     }
 }
 
-/** Razor-sharp circular Finland flag drawn via Canvas (works identically on all Android ROMs) */
 @Composable
 internal fun FinlandFlagBadge(size: Dp = 28.dp) {
     Canvas(modifier = Modifier.size(size)) {

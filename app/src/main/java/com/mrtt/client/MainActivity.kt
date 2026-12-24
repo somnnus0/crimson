@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -39,22 +38,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AltRoute
-import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
-import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -83,7 +80,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -91,23 +87,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.mrtt.client.ui.DownloadTasks
-import com.mrtt.client.ui.ExceptionsTab
 import com.mrtt.client.ui.MrttProfiles
-import com.mrtt.client.ui.MrttQuickSettings
 import com.mrtt.client.ui.ProfileListState
 import com.mrtt.client.ui.SettingsTab
 import com.mrtt.client.ui.SshHostConfirmation
 import com.mrtt.client.ui.rememberQrScanner
 import com.mrtt.client.ui.rememberTransportDetails
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
-    private val batteryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-    }
+    private val batteryLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
 
     private val notificationLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         checkAndRequestBattery()
@@ -178,7 +169,7 @@ class MainActivity : ComponentActivity() {
                         if (parsed != null) {
                             val saved = AwgStore.upsertAndSelect(applicationContext, parsed)
                             AwgStore.setEngineMode(applicationContext, CrimsonEngineMode.AWG)
-                            Toast.makeText(this, "Профиль «${saved.name}» добавлен", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this, "Ключ «${saved.name}» добавлен", Toast.LENGTH_SHORT).show()
                         } else {
                             Toast.makeText(this, "Не удалось разобрать ссылку AmneziaWG", Toast.LENGTH_SHORT).show()
                         }
@@ -232,19 +223,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settingsStore = remember { SettingsStore(this) }
-            val themeMode by settingsStore.themeMode.collectAsStateWithLifecycle(initialValue = "dark")
-            val isDynamicColor by settingsStore.isDynamicColor.collectAsStateWithLifecycle(initialValue = false)
-            val themePalette by settingsStore.themePalette.collectAsStateWithLifecycle(initialValue = "crimson")
-            val scope = rememberCoroutineScope()
-
-            MRTTTheme(themeMode = themeMode, dynamicColor = isDynamicColor, themePalette = themePalette) {
-                MainScreen(
-                    settingsStore = settingsStore,
-                    themeMode = themeMode,
-                    onThemeChange = { mode ->
-                        scope.launch { settingsStore.saveThemeMode(mode) }
-                    },
-                )
+            MRTTTheme {
+                MainScreen(settingsStore = settingsStore)
             }
         }
     }
@@ -291,12 +271,12 @@ class MainActivity : ComponentActivity() {
 
 private object ScreenId {
     const val HOME = 0
-    const val PROFILES = 1
+    const val KEYS = 1
     const val ROUTING = 2
-    const val DNS = 3
-    const val POWER = 4
-    const val TRANSPORT = 5
-    const val DIAGNOSTICS = 6
+    const val SETTINGS = 3
+    const val DIAGNOSTICS = 4
+    const val ADVANCED_PROFILES = 5
+    const val TRANSPORT = 6
 }
 
 private data class DrawerMenuItem(
@@ -307,26 +287,19 @@ private data class DrawerMenuItem(
 )
 
 private val drawerItems = listOf(
-    DrawerMenuItem(ScreenId.HOME, "Главная", "Подключение и статус", Icons.Filled.Home),
-    DrawerMenuItem(ScreenId.PROFILES, "Серверы и ключи", "AmneziaWG и Обход БС", Icons.Filled.Public),
-    DrawerMenuItem(ScreenId.ROUTING, "Маршрутизация", "Исключения приложений и сайтов", Icons.Filled.AltRoute),
-    DrawerMenuItem(ScreenId.DNS, "DNS и защита", "AdGuard, Cloudflare, Quad9", Icons.Filled.Dns),
-    DrawerMenuItem(ScreenId.POWER, "Энергия и сеть", "Эко-режим, MTU, РФ-банки", Icons.Filled.BatteryChargingFull),
-    DrawerMenuItem(ScreenId.TRANSPORT, "Транспорт БС", "VK Teams / MAX TURN", Icons.Filled.VpnKey),
-    DrawerMenuItem(ScreenId.DIAGNOSTICS, "Диагностика и логи", "Тест IP, пинга и консоль", Icons.Filled.Terminal),
+    DrawerMenuItem(ScreenId.HOME, "Главная", "Подключение и режимы", Icons.Filled.Home),
+    DrawerMenuItem(ScreenId.KEYS, "Ключи и серверы", "Финляндия и Обход БС", Icons.Filled.Key),
+    DrawerMenuItem(ScreenId.ROUTING, "Приложения и сайты", "РФ-банки и исключения", Icons.Filled.AltRoute),
+    DrawerMenuItem(ScreenId.SETTINGS, "Настройки", "Обновление, DNS, батарея", Icons.Filled.Settings),
+    DrawerMenuItem(ScreenId.DIAGNOSTICS, "Диагностика и логи", "Проверка IP, пинга и журнал", Icons.Filled.Terminal),
 )
 
 @Composable
-fun MainScreen(
-    settingsStore: SettingsStore,
-    themeMode: String = "dark",
-    onThemeChange: (String) -> Unit = {},
-) {
+fun MainScreen(settingsStore: SettingsStore) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     var currentScreen by rememberSaveable { mutableIntStateOf(ScreenId.HOME) }
-    var showQuickSettings by rememberSaveable { mutableStateOf(false) }
     var handledSettingsRequest by rememberSaveable { mutableLongStateOf(0L) }
     val screenStateHolder = rememberSaveableStateHolder()
 
@@ -346,11 +319,17 @@ fun MainScreen(
         rememberTransportDetails(profileId, endpoint)
     } else null
 
+    val updateState by CrimsonUpdater.state.collectAsStateWithLifecycle()
+    val hasUpdate = updateState is UpdateUiState.Available || updateState is UpdateUiState.ReadyToInstall
     val currentVersion = remember { "v${BuildConfig.VERSION_NAME.removePrefix("v")}" }
 
     BackHandler(enabled = drawerState.isOpen || currentScreen != ScreenId.HOME) {
         if (drawerState.isOpen) {
             scope.launch { drawerState.close() }
+        } else if (currentScreen == ScreenId.ADVANCED_PROFILES) {
+            currentScreen = ScreenId.KEYS
+        } else if (currentScreen == ScreenId.TRANSPORT) {
+            currentScreen = ScreenId.SETTINGS
         } else {
             currentScreen = ScreenId.HOME
         }
@@ -363,7 +342,7 @@ fun MainScreen(
     LaunchedEffect(openAppSettingsRequest) {
         if (openAppSettingsRequest > handledSettingsRequest) {
             handledSettingsRequest = openAppSettingsRequest
-            showQuickSettings = true
+            currentScreen = ScreenId.SETTINGS
         }
     }
 
@@ -371,7 +350,7 @@ fun MainScreen(
     val pendingProfileLink = MainActivity.pendingProfileLink.value
     LaunchedEffect(pendingFileUri, pendingProfileLink) {
         if (pendingFileUri != null || pendingProfileLink != null) {
-            currentScreen = ScreenId.PROFILES
+            currentScreen = ScreenId.ADVANCED_PROFILES
         }
     }
 
@@ -381,41 +360,32 @@ fun MainScreen(
         if (parsedAwg != null) {
             val saved = AwgStore.upsertAndSelect(context, parsedAwg)
             AwgStore.setEngineMode(context, CrimsonEngineMode.AWG)
-            Toast.makeText(context, "Профиль «${saved.name}» добавлен по QR", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Ключ «${saved.name}» добавлен по QR", Toast.LENGTH_SHORT).show()
             currentScreen = ScreenId.HOME
         } else {
-            pendingQrText = contents
-            currentScreen = ScreenId.PROFILES
-        }
-    }
-
-    LaunchedEffect(context.applicationContext) {
-        val databases = GeoDatabases(context)
-        if (databases.sources().any { it.builtIn && !databases.installed(it) }) {
-            DownloadTasks.start(DownloadTasks.GEO, "Геобазы CRIMSON") { progress ->
-                databases.installMissingDefaults(progress)
-                null
+            val parsedMrtt = LegacyMrttLink.importProfile(contents)
+            if (parsedMrtt != null) {
+                scope.launch {
+                    profilesStore.saveProfile(parsedMrtt)
+                    profilesStore.applyProfile(context, parsedMrtt.id)
+                    AwgStore.setEngineMode(context, CrimsonEngineMode.MRTT)
+                    Toast.makeText(context, "Ключ обхода «${parsedMrtt.name}» добавлен", Toast.LENGTH_SHORT).show()
+                    currentScreen = ScreenId.HOME
+                }
+            } else {
+                pendingQrText = contents
+                currentScreen = ScreenId.ADVANCED_PROFILES
             }
         }
     }
 
-    LaunchedEffect(Unit) {
-        val intervalHours = settingsStore.subscriptionAutoRefreshHours.first()
-        if (intervalHours == SettingsStore.SUB_AUTO_REFRESH_NEVER) return@LaunchedEffect
-        runCatching {
-            ProfilesStore(context).autoRefreshSubscriptionsIfDue(intervalHours)
-        }.onFailure {
-            Log.w("CRIMSON", "Subscription auto-refresh failed: ${it.message}")
-        }
-    }
-
     val screenTitle = when (currentScreen) {
-        ScreenId.PROFILES -> "Серверы и ключи"
-        ScreenId.ROUTING -> "Маршрутизация"
-        ScreenId.DNS -> "DNS и защита"
-        ScreenId.POWER -> "Энергия и сеть"
-        ScreenId.TRANSPORT -> "Транспорт БС"
+        ScreenId.KEYS -> "Ключи и серверы"
+        ScreenId.ROUTING -> "Приложения и сайты"
+        ScreenId.SETTINGS -> "Настройки"
         ScreenId.DIAGNOSTICS -> "Диагностика и логи"
+        ScreenId.ADVANCED_PROFILES -> "Импорт и подписки"
+        ScreenId.TRANSPORT -> "Транспорт БС (VK / MAX)"
         else -> null
     }
 
@@ -425,13 +395,10 @@ fun MainScreen(
             CrimsonDrawerSheet(
                 version = currentVersion,
                 currentScreen = currentScreen,
+                hasUpdate = hasUpdate,
                 onSelectScreen = { id ->
                     currentScreen = id
                     scope.launch { drawerState.close() }
-                },
-                onOpenSettings = {
-                    scope.launch { drawerState.close() }
-                    showQuickSettings = true
                 },
                 onScanQr = {
                     scope.launch { drawerState.close() }
@@ -461,7 +428,15 @@ fun MainScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (screenTitle != null) {
-                            IconButton(onClick = { currentScreen = ScreenId.HOME }) {
+                            IconButton(
+                                onClick = {
+                                    currentScreen = when (currentScreen) {
+                                        ScreenId.ADVANCED_PROFILES -> ScreenId.KEYS
+                                        ScreenId.TRANSPORT -> ScreenId.SETTINGS
+                                        else -> ScreenId.HOME
+                                    }
+                                }
+                            ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = "Назад",
@@ -499,12 +474,22 @@ fun MainScreen(
                         }
 
                         IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(
-                                Icons.Filled.Menu,
-                                contentDescription = "Меню",
-                                tint = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(26.dp),
-                            )
+                            Box {
+                                Icon(
+                                    Icons.Filled.Menu,
+                                    contentDescription = "Меню",
+                                    tint = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.size(26.dp),
+                                )
+                                if (hasUpdate) {
+                                    Box(
+                                        Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(8.dp)
+                                            .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                    )
+                                }
+                            }
                         }
                     }
                 },
@@ -519,10 +504,23 @@ fun MainScreen(
                         when (currentScreen) {
                             ScreenId.HOME -> ConnectionHome(
                                 settingsStore = settingsStore,
-                                openProfiles = { currentScreen = ScreenId.PROFILES },
+                                openProfiles = { currentScreen = ScreenId.KEYS },
                                 onConnectRequested = {},
                             )
-                            ScreenId.PROFILES -> MrttProfiles(
+                            ScreenId.KEYS -> CrimsonKeysScreen(
+                                settingsStore = settingsStore,
+                                profilesStore = profilesStore,
+                                onScanQr = scanQr,
+                                onOpenAdvancedProfiles = { currentScreen = ScreenId.ADVANCED_PROFILES },
+                                onKeySelectedAndGoHome = { currentScreen = ScreenId.HOME },
+                            )
+                            ScreenId.ROUTING -> CrimsonRoutingScreen(settingsStore)
+                            ScreenId.SETTINGS -> CrimsonSettingsScreen(
+                                settingsStore = settingsStore,
+                                onOpenTransport = { currentScreen = ScreenId.TRANSPORT },
+                            )
+                            ScreenId.DIAGNOSTICS -> CrimsonDiagnosticsScreen()
+                            ScreenId.ADVANCED_PROFILES -> MrttProfiles(
                                 state = profileList,
                                 store = profilesStore,
                                 hideAddress = hideProfileAddress,
@@ -537,13 +535,9 @@ fun MainScreen(
                                     else pendingQrText = null
                                 },
                             )
-                            ScreenId.ROUTING -> ExceptionsTab()
-                            ScreenId.DNS -> CrimsonDnsScreen()
-                            ScreenId.POWER -> CrimsonPowerScreen(settingsStore)
                             ScreenId.TRANSPORT -> if (currentTransport != null && transportDetails != null) {
                                 SettingsTab(settingsStore, currentTransport, transportDetails, vkTeamsCreds)
                             }
-                            ScreenId.DIAGNOSTICS -> CrimsonDiagnosticsScreen()
                         }
                     }
                 }
@@ -551,9 +545,6 @@ fun MainScreen(
         }
     }
 
-    if (showQuickSettings) {
-        MrttQuickSettings(settingsStore, themeMode, onThemeChange) { showQuickSettings = false }
-    }
     SshHostConfirmation()
 }
 
@@ -561,17 +552,17 @@ fun MainScreen(
 private fun CrimsonDrawerSheet(
     version: String,
     currentScreen: Int,
+    hasUpdate: Boolean,
     onSelectScreen: (Int) -> Unit,
-    onOpenSettings: () -> Unit,
     onScanQr: () -> Unit,
     onOpenBot: () -> Unit,
     onClose: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     ModalDrawerSheet(
-        drawerContainerColor = Color(0xFF0B0B0E),
+        drawerContainerColor = Color(0xFF0A0A0D),
         drawerContentColor = colors.onBackground,
-        modifier = Modifier.width(305.dp),
+        modifier = Modifier.width(300.dp),
     ) {
         Column(
             modifier = Modifier
@@ -580,7 +571,6 @@ private fun CrimsonDrawerSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = 18.dp, vertical = 14.dp),
         ) {
-            // Шапка меню
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -617,23 +607,16 @@ private fun CrimsonDrawerSheet(
                     DrawerRowTile(
                         icon = item.icon,
                         title = item.title,
-                        subtitle = item.subtitle,
+                        subtitle = if (item.id == ScreenId.SETTINGS && hasUpdate) "Доступно обновление!" else item.subtitle,
                         selected = selected,
+                        badgeDot = item.id == ScreenId.SETTINGS && hasUpdate,
                         onClick = { onSelectScreen(item.id) },
                     )
                 }
-                DrawerRowTile(
-                    icon = Icons.Filled.Settings,
-                    title = "Настройки",
-                    subtitle = "Оформление, базы и уведомления",
-                    selected = false,
-                    onClick = onOpenSettings,
-                )
             }
 
             HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 12.dp))
 
-            // Нижний блок: Telegram-бот и QR-сканер
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -690,6 +673,7 @@ private fun DrawerRowTile(
     title: String,
     subtitle: String,
     selected: Boolean,
+    badgeDot: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -699,7 +683,7 @@ private fun DrawerRowTile(
             .clip(RoundedCornerShape(16.dp))
             .background(if (selected) colors.primary.copy(alpha = 0.14f) else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -723,16 +707,22 @@ private fun DrawerRowTile(
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-                color = colors.onBackground,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                    color = colors.onBackground,
+                )
+                if (badgeDot) {
+                    Spacer(Modifier.width(7.dp))
+                    Box(Modifier.size(7.dp).background(colors.primary, CircleShape))
+                }
+            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant,
+                color = if (badgeDot) colors.secondary else colors.onSurfaceVariant,
             )
         }
     }
@@ -759,17 +749,17 @@ private fun AppBackdrop(modifier: Modifier = Modifier) {
         modifier
             .background(background)
             .drawWithCache {
-                val shades = if (size.width > 0f && background.luminance() <= 0.5f) {
+                val shades = if (size.width > 0f) {
                     listOf(
                         Brush.radialGradient(
                             listOf(primary.copy(alpha = 0.14f), Color.Transparent),
                             androidx.compose.ui.geometry.Offset(size.width * 0.50f, size.height * 0.24f),
-                            size.width * 0.90f,
+                            size.width * 0.88f,
                         ),
                         Brush.radialGradient(
-                            listOf(primary.copy(alpha = 0.07f), Color.Transparent),
+                            listOf(primary.copy(alpha = 0.06f), Color.Transparent),
                             androidx.compose.ui.geometry.Offset(size.width * 0.85f, size.height * 0.88f),
-                            size.width * 0.80f,
+                            size.width * 0.75f,
                         ),
                     )
                 } else {

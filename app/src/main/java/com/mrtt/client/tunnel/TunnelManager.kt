@@ -494,7 +494,7 @@ object TunnelManager {
                 val cmd = mutableListOf(
                     binaryPath,
                     "-peer", params.peer,
-                    "-n", totalWorkers.toString(),
+                    "-n", (if (AwgStore.ecoMode.value) totalWorkers.coerceAtMost(5) else totalWorkers).toString(),
                     "-listen", "127.0.0.1:${params.port}"
                 )
 
