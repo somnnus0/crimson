@@ -110,7 +110,7 @@ class QuickToggleTileService : TileService() {
             tile.state = Tile.STATE_INACTIVE
             tile.label = "CRIMSON: Выкл"
             if (Build.VERSION.SDK_INT >= 29) {
-                tile.subtitle = "Отключен"
+                tile.subtitle = "Отключён"
             }
         }
         tile.updateTile()

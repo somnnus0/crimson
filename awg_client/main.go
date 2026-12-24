@@ -42,11 +42,11 @@ func newAndroidTun(fd int, mtu int) (*androidTun, error) {
 	return t, nil
 }
 
-func (t *androidTun) File() *os.File          { return t.file }
-func (t *androidTun) MTU() (int, error)       { return t.mtu, nil }
-func (t *androidTun) Name() (string, error)   { return "crimson-tun0", nil }
+func (t *androidTun) File() *os.File           { return t.file }
+func (t *androidTun) MTU() (int, error)        { return t.mtu, nil }
+func (t *androidTun) Name() (string, error)    { return "crimson-tun0", nil }
 func (t *androidTun) Events() <-chan tun.Event { return t.events }
-func (t *androidTun) BatchSize() int          { return 1 }
+func (t *androidTun) BatchSize() int           { return 1 }
 
 func (t *androidTun) Read(bufs [][]byte, sizes []int, offset int) (int, error) {
 	n, err := t.file.Read(bufs[0][offset:])
@@ -201,8 +201,12 @@ func main() {
 
 	fmt.Println("AWG_READY")
 
-	ticker := time.NewTicker(1 * time.Second)
+	// Battery-friendly 2s stats interval; emits only when traffic changes or once per 10s idle
+	ticker := time.NewTicker(2 * time.Second)
 	defer ticker.Stop()
+
+	var lastRx, lastTx uint64
+	idleTicks := 0
 
 	for {
 		select {
@@ -213,7 +217,14 @@ func main() {
 		case <-ticker.C:
 			if ipcOut, err := dev.IpcGet(); err == nil {
 				rx, tx, hs := parseStats(ipcOut)
-				fmt.Printf("AWG_STAT rx=%d tx=%d hs=%d\n", rx, tx, hs)
+				if rx != lastRx || tx != lastTx || idleTicks >= 5 {
+					fmt.Printf("AWG_STAT rx=%d tx=%d hs=%d\n", rx, tx, hs)
+					lastRx = rx
+					lastTx = tx
+					idleTicks = 0
+				} else {
+					idleTicks++
+				}
 			}
 		}
 	}

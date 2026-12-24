@@ -639,30 +639,16 @@ class TunnelService : Service() {
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
-            "mrtt:tunnel_cpu"
-        ).apply { 
+            "crimson:tunnel_connect"
+        ).apply {
             setReferenceCounted(false)
-            acquire() 
+            acquire(15_000L)
         }
     }
 
     @Suppress("DEPRECATION")
     private fun acquireWifiLock() {
-        if (wifiLock?.isHeld == true) return
-        val wm = applicationContext.getSystemService(WIFI_SERVICE) as WifiManager
-        
-        // Используем WIFI_MODE_FULL_LOW_LATENCY для Android 10+, 
-        // это предотвращает отключение радиомодуля при выключенном экране
-        val mode = if (Build.VERSION.SDK_INT >= 29) {
-            WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-        } else {
-            WifiManager.WIFI_MODE_FULL_HIGH_PERF
-        }
-        
-        wifiLock = wm.createWifiLock(mode, "mrtt:wifi_perf").apply { 
-            setReferenceCounted(false)
-            acquire() 
-        }
+        // Eco optimization: do not pin Wi-Fi radio in permanent low-latency high-power mode.
     }
 
     private fun releaseWakeLock() {
@@ -715,9 +701,12 @@ class TunnelService : Service() {
                         break
                     }
                     if (!isTunnelPaused && !TunnelManager.isReconnecting.value) {
-                        updateNotification(buildTunnelNotificationText())
+                        val pm = getSystemService(POWER_SERVICE) as? PowerManager
+                        if (pm == null || pm.isInteractive) {
+                            updateNotification(buildTunnelNotificationText())
+                        }
                     }
-                    delay(2000)
+                    delay(10_000)
                 }
             } finally {
                 reconnectObserver.cancel()
@@ -793,15 +782,26 @@ class TunnelService : Service() {
         }
     }
 
+    private var lastNotifiedRunning: Boolean? = null
+
     private fun updateNotification(text: String) {
-        if (lastNotificationText == text) return
+        val isRun = TunnelManager.running.value
+        val stateChanged = lastNotifiedRunning != isRun
+        if (lastNotificationText == text && !stateChanged) return
         lastNotificationText = text
         val notification = createNotification(text)
-        // Обновляем через startForeground — так надёжнее на Android 13+ и китайских прошивках.
-        startPersistentForeground(notification)
-        TunnelWidgetProvider.updateWidgetState(applicationContext, TunnelManager.running.value, text)
-        QuickToggleTileService.requestTileUpdate(applicationContext)
-        AppShortcuts.refreshAsync(applicationContext)
+        val nm = getSystemService(NOTIFICATION_SERVICE) as? android.app.NotificationManager
+        if (nm != null && !stateChanged) {
+            nm.notify(TUNNEL_NOTIFICATION_ID, notification)
+        } else {
+            startPersistentForeground(notification)
+        }
+        if (stateChanged) {
+            lastNotifiedRunning = isRun
+            TunnelWidgetProvider.updateWidgetState(applicationContext, isRun, text)
+            QuickToggleTileService.requestTileUpdate(applicationContext)
+            AppShortcuts.refreshAsync(applicationContext)
+        }
     }
 
     override fun onDestroy() {

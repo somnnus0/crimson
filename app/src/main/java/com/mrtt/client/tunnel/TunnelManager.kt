@@ -746,6 +746,10 @@ object TunnelManager {
                 // Set LD_LIBRARY_PATH
                 val env = pb.environment()
                 env["LD_LIBRARY_PATH"] = context.applicationInfo.nativeLibraryDir
+                val eco = AwgStore.ecoMode.value
+                env["GOGC"] = if (eco) "300" else "200"
+                env["GOMEMLIMIT"] = "64MiB"
+                env["GOMAXPROCS"] = if (eco) "2" else "4"
                 if (binding != null) {
                     binding.applyTo(env, context.applicationInfo.nativeLibraryDir)
                     if (binding.hasDnsTunnel) SettingsStore(context).mdttResolvers().takeIf(String::isNotBlank)

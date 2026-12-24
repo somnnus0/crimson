@@ -14,7 +14,7 @@ import java.util.UUID
 
 data class AwgProfile(
     val id: String = UUID.randomUUID().toString(),
-    val name: String = "🇫🇮 Финляндия",
+    val name: String = "Финляндия",
     val privateKey: String,
     val address: String = "10.88.0.2/32",
     val dns: String = "1.1.1.1",
@@ -45,7 +45,7 @@ data class AwgProfile(
             .orEmpty()
             .ifBlank { "10.88.0.2" }
 
-    fun toUapiConfig(resolvedEndpoint: String): String {
+    fun toUapiConfig(resolvedEndpoint: String, ecoKeepalive: Boolean = false): String {
         val sb = StringBuilder()
         sb.append("private_key=").append(base64ToHex(privateKey)).append('\n')
         jc?.let { sb.append("jc=").append(it).append('\n') }
@@ -65,8 +65,9 @@ data class AwgProfile(
             sb.append("preshared_key=").append(base64ToHex(presharedKey)).append('\n')
         }
         sb.append("endpoint=").append(resolvedEndpoint).append('\n')
-        if (keepalive > 0) {
-            sb.append("persistent_keepalive_interval=").append(keepalive).append('\n')
+        val effectiveKeepalive = if (ecoKeepalive && keepalive in 1..29) 45 else keepalive
+        if (effectiveKeepalive > 0) {
+            sb.append("persistent_keepalive_interval=").append(effectiveKeepalive).append('\n')
         }
         sb.append("replace_allowed_ips=true\n")
         val cidrs = allowedIps.split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -129,7 +130,7 @@ data class AwgProfile(
         fun fromJson(o: JSONObject): AwgProfile? = runCatching {
             AwgProfile(
                 id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
-                name = o.optString("name").ifBlank { "🇫🇮 Финляндия" },
+                name = o.optString("name").ifBlank { "Финляндия" },
                 privateKey = o.getString("privateKey"),
                 address = o.optString("address", "10.88.0.2/32"),
                 dns = o.optString("dns", "1.1.1.1"),
@@ -163,7 +164,7 @@ object AwgParser {
             (t.contains("[Interface]", ignoreCase = true) && t.contains("[Peer]", ignoreCase = true))
     }
 
-    fun parse(raw: String, fallbackName: String = "🇫🇮 Финляндия"): AwgProfile? {
+    fun parse(raw: String, fallbackName: String = "Финляндия"): AwgProfile? {
         val text = raw.trim()
         if (text.startsWith("awg://", ignoreCase = true) || text.startsWith("wireguard://", ignoreCase = true)) {
             return parseUri(text, fallbackName)
@@ -291,11 +292,55 @@ object CrimsonEngineMode {
     const val MRTT = "mrtt"
 }
 
+object CrimsonDnsPreset {
+    const val ADGUARD_VPS = "adguard"   // 10.88.0.1 (AdGuard Home on VPS)
+    const val CLOUDFLARE = "cloudflare" // 1.1.1.1
+    const val QUAD9 = "quad9"           // 9.9.9.9
+    const val CUSTOM = "custom"
+
+    fun resolveIp(preset: String, custom: String, profileDns: String): String = when (preset) {
+        ADGUARD_VPS -> "10.88.0.1"
+        CLOUDFLARE -> "1.1.1.1"
+        QUAD9 -> "9.9.9.9"
+        CUSTOM -> custom.trim().ifBlank { profileDns.ifBlank { "1.1.1.1" } }
+        else -> profileDns.ifBlank { "1.1.1.1" }
+    }
+}
+
+object RussianServicesPreset {
+    val packages = listOf(
+        "ru.sberbankmobile",
+        "com.idamob.tinkoff.android",
+        "ru.alfabank.mobile.android",
+        "ru.vtb24.mobilebanking.android",
+        "ru.rostel",
+        "ru.ozon.app.android",
+        "com.wildberries.ru",
+        "ru.yandex.taxi",
+        "ru.yandex.yandexmaps",
+        "com.avito.android",
+        "ru.raiffeisennews",
+        "ru.gazprombank.android.mobilebank.app",
+        "ru.mw",
+        "ru.beru.android",
+        "ru.magnit.magnit",
+        "ru.pyaterochka.app.browser",
+        "ru.kinopoisk",
+        "com.vkontakte.android",
+        "ru.mail.mailapp",
+    )
+}
+
 object AwgStore {
     private const val PREFS_NAME = "crimson_awg_store"
     private const val KEY_PROFILES = "profiles_json"
     private const val KEY_ACTIVE_ID = "active_id"
     private const val KEY_ENGINE_MODE = "engine_mode"
+    private const val KEY_ECO_MODE = "eco_mode"
+    private const val KEY_AUTO_NET = "auto_network_switch"
+    private const val KEY_DNS_PRESET = "dns_preset"
+    private const val KEY_CUSTOM_DNS = "custom_dns"
+    private const val KEY_CUSTOM_MTU = "custom_mtu"
 
     @Volatile
     private var initialized = false
@@ -308,6 +353,21 @@ object AwgStore {
 
     private val _engineMode = MutableStateFlow(CrimsonEngineMode.AWG)
     val engineMode: StateFlow<String> = _engineMode.asStateFlow()
+
+    private val _ecoMode = MutableStateFlow(true)
+    val ecoMode: StateFlow<Boolean> = _ecoMode.asStateFlow()
+
+    private val _autoNetworkSwitch = MutableStateFlow(false)
+    val autoNetworkSwitch: StateFlow<Boolean> = _autoNetworkSwitch.asStateFlow()
+
+    private val _dnsPreset = MutableStateFlow(CrimsonDnsPreset.ADGUARD_VPS)
+    val dnsPreset: StateFlow<String> = _dnsPreset.asStateFlow()
+
+    private val _customDns = MutableStateFlow("")
+    val customDns: StateFlow<String> = _customDns.asStateFlow()
+
+    private val _customMtu = MutableStateFlow(1280)
+    val customMtu: StateFlow<Int> = _customMtu.asStateFlow()
 
     fun ensureLoaded(context: Context) {
         if (initialized) return
@@ -323,6 +383,11 @@ object AwgStore {
             val savedActive = prefs.getString(KEY_ACTIVE_ID, null)
             _activeId.value = loaded.firstOrNull { it.id == savedActive }?.id ?: loaded.firstOrNull()?.id
             _engineMode.value = prefs.getString(KEY_ENGINE_MODE, CrimsonEngineMode.AWG) ?: CrimsonEngineMode.AWG
+            _ecoMode.value = prefs.getBoolean(KEY_ECO_MODE, true)
+            _autoNetworkSwitch.value = prefs.getBoolean(KEY_AUTO_NET, false)
+            _dnsPreset.value = prefs.getString(KEY_DNS_PRESET, CrimsonDnsPreset.ADGUARD_VPS) ?: CrimsonDnsPreset.ADGUARD_VPS
+            _customDns.value = prefs.getString(KEY_CUSTOM_DNS, "") ?: ""
+            _customMtu.value = prefs.getInt(KEY_CUSTOM_MTU, 1280).coerceIn(1200, 1420)
             initialized = true
         }
     }
@@ -339,6 +404,40 @@ object AwgStore {
         _engineMode.value = normalized
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putString(KEY_ENGINE_MODE, normalized).apply()
+    }
+
+    fun setEcoMode(context: Context, enabled: Boolean) {
+        ensureLoaded(context)
+        _ecoMode.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_ECO_MODE, enabled).apply()
+    }
+
+    fun setAutoNetworkSwitch(context: Context, enabled: Boolean) {
+        ensureLoaded(context)
+        _autoNetworkSwitch.value = enabled
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putBoolean(KEY_AUTO_NET, enabled).apply()
+    }
+
+    fun setDnsPreset(context: Context, preset: String, custom: String? = null) {
+        ensureLoaded(context)
+        _dnsPreset.value = preset
+        val editor = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString(KEY_DNS_PRESET, preset)
+        if (custom != null) {
+            _customDns.value = custom.trim()
+            editor.putString(KEY_CUSTOM_DNS, custom.trim())
+        }
+        editor.apply()
+    }
+
+    fun setCustomMtu(context: Context, mtu: Int) {
+        ensureLoaded(context)
+        val clamped = mtu.coerceIn(1200, 1420)
+        _customMtu.value = clamped
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_CUSTOM_MTU, clamped).apply()
     }
 
     fun upsertAndSelect(context: Context, profile: AwgProfile): AwgProfile {

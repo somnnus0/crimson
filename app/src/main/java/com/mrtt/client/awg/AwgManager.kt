@@ -1,6 +1,8 @@
 package com.mrtt.client
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -11,10 +13,88 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
-import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.URL
+
+data class CrimsonCheckResult(
+    val ok: Boolean,
+    val ip: String = "",
+    val country: String = "",
+    val colo: String = "",
+    val pingMs: Long = -1L,
+    val adguardActive: Boolean = false,
+    val error: String = "",
+    val checkedAtMs: Long = System.currentTimeMillis(),
+)
+
+object CrimsonDiagnostics {
+    private val _result = MutableStateFlow<CrimsonCheckResult?>(null)
+    val result: StateFlow<CrimsonCheckResult?> = _result.asStateFlow()
+
+    private val _checking = MutableStateFlow(false)
+    val checking: StateFlow<Boolean> = _checking.asStateFlow()
+
+    suspend fun runCheck(): CrimsonCheckResult = withContext(Dispatchers.IO) {
+        _checking.value = true
+        try {
+            val t0 = System.currentTimeMillis()
+            val conn = (URL("https://1.1.1.1/cdn-cgi/trace").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 5000
+                requestMethod = "GET"
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val pingMs = (System.currentTimeMillis() - t0).coerceAtLeast(1L)
+            val kv = body.lines()
+                .mapNotNull { line ->
+                    val idx = line.indexOf('=')
+                    if (idx > 0) line.substring(0, idx) to line.substring(idx + 1) else null
+                }.toMap()
+
+            val adBlocked = runCatching {
+                val addr = InetAddress.getByName("doubleclick.net").hostAddress.orEmpty()
+                addr == "0.0.0.0" || addr == "::" || addr == "127.0.0.1"
+            }.getOrDefault(false)
+
+            val res = CrimsonCheckResult(
+                ok = true,
+                ip = kv["ip"].orEmpty(),
+                country = kv["loc"].orEmpty(),
+                colo = kv["colo"].orEmpty(),
+                pingMs = pingMs,
+                adguardActive = adBlocked,
+            )
+            _result.value = res
+            res
+        } catch (e: Exception) {
+            val res = CrimsonCheckResult(ok = false, error = e.message ?: "Нет ответа")
+            _result.value = res
+            res
+        } finally {
+            _checking.value = false
+        }
+    }
+
+    fun isOnWifi(context: Context): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
+    fun isOnCellular(context: Context): Boolean {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+            !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+}
 
 object AwgManager {
     private const val TAG = "CrimsonAWG"
@@ -51,6 +131,8 @@ object AwgManager {
     fun start(context: Context, profile: AwgProfile) {
         val app = context.applicationContext
         appContextRef = app
+        AwgStore.ensureLoaded(app)
+
         if (_running.value || _isConnecting.value) {
             stop(app)
         }
@@ -66,13 +148,12 @@ object AwgManager {
         _totalBytes.value = 0L to 0L
         _connectedSinceMs.value = 0L
 
-        AwgForegroundService.startOrUpdate(app, "${profile.name} · Подключение…", update = false)
+        AwgForegroundService.start(app, "${profile.name} · Подключение…")
         QuickToggleTileService.requestTileUpdate(app)
 
         runnerJob = scope.launch {
             var proc: Process? = null
             try {
-                // Подождём чуть-чуть, если MRTT освобождал TUN
                 if (RawTunEngine.running) {
                     RawTunEngine.stop(app)
                     delay(150)
@@ -83,31 +164,41 @@ object AwgManager {
 
                 val sockName = TunFdBridge.newSocketName()
                 val resolvedEndpoint = profile.resolveEndpoint()
-                val uapiConfig = profile.toUapiConfig(resolvedEndpoint)
-                val mtu = profile.mtu.coerceIn(1200, 1500)
+                val ecoMode = AwgStore.ecoMode.value
+                val uapiConfig = profile.toUapiConfig(resolvedEndpoint, ecoKeepalive = ecoMode)
+                val mtu = AwgStore.customMtu.value.coerceIn(1200, 1420)
+                val dnsCsv = CrimsonDnsPreset.resolveIp(
+                    AwgStore.dnsPreset.value,
+                    AwgStore.customDns.value,
+                    profile.dns,
+                )
 
-                TunnelManager.addNetworkLog("[CRIMSON] Старт AmneziaWG → ${profile.name} ($resolvedEndpoint)")
+                TunnelManager.addNetworkLog("[CRIMSON] Старт AmneziaWG → ${profile.name} ($resolvedEndpoint, DNS=$dnsCsv, MTU=$mtu)")
 
-                proc = ProcessBuilder(
+                val pb = ProcessBuilder(
                     bin.absolutePath,
                     "-tun-fd-sock", TunFdBridge.goSockPath(sockName),
                     "-mtu", mtu.toString(),
-                ).redirectErrorStream(true).start()
+                ).redirectErrorStream(true)
+                // Battery & thermal optimization for Go runtime on mobile SoC
+                pb.environment()["GOGC"] = if (ecoMode) "300" else "200"
+                pb.environment()["GOMEMLIMIT"] = "48MiB"
+                pb.environment()["GOMAXPROCS"] = "2"
+
+                proc = pb.start()
                 process = proc
 
-                // Отправляем UAPI-конфиг через stdin
                 proc.outputStream.use { os ->
                     os.write(uapiConfig.toByteArray(Charsets.UTF_8))
                     os.flush()
                 }
 
-                // Поднимаем Android TUN и передаём fd в libcrimson_awg.so
                 val tunJob = launch {
                     try {
                         RawTunEngine.start(
                             context = app,
                             ip = profile.ipv4AddressOnly(),
-                            dnsCsv = profile.dns.ifBlank { "1.1.1.1" },
+                            dnsCsv = dnsCsv,
                             mtu = mtu,
                             sockName = sockName,
                             routing = "",
@@ -122,7 +213,7 @@ object AwgManager {
 
                 var prevRx = 0L
                 var prevTx = 0L
-                var lastNotifAt = 0L
+                var prevTs = System.currentTimeMillis()
 
                 BufferedReader(InputStreamReader(proc.inputStream)).use { reader ->
                     while (true) {
@@ -132,32 +223,24 @@ object AwgManager {
                                 _isConnecting.value = false
                                 _running.value = true
                                 _connectedSinceMs.value = System.currentTimeMillis()
-                                TunnelManager.addNetworkLog("[CRIMSON] AmneziaWG подключён (${profile.name})")
-                                AwgForegroundService.startOrUpdate(app, "${profile.name} · Подключено", update = true)
+                                prevTs = System.currentTimeMillis()
+                                TunnelManager.addNetworkLog("[CRIMSON] AmneziaWG активен (${profile.name})")
+                                AwgForegroundService.updateTextOnly(app, "${profile.name} · Защищено")
                                 TunnelWidgetProvider.updateWidgetState(app, true, "${profile.name} · AWG")
                                 QuickToggleTileService.requestTileUpdate(app)
                             }
                             line.startsWith("AWG_STAT ") -> {
+                                val now = System.currentTimeMillis()
+                                val dtSec = ((now - prevTs).coerceAtLeast(500L)) / 1000.0
                                 val rx = Regex("rx=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: prevRx
                                 val tx = Regex("tx=(\\d+)").find(line)?.groupValues?.get(1)?.toLongOrNull() ?: prevTx
-                                val dRx = (rx - prevRx).coerceAtLeast(0L)
-                                val dTx = (tx - prevTx).coerceAtLeast(0L)
+                                val downBps = ((rx - prevRx).coerceAtLeast(0L) / dtSec).toLong()
+                                val upBps = ((tx - prevTx).coerceAtLeast(0L) / dtSec).toLong()
                                 prevRx = rx
                                 prevTx = tx
-                                _trafficRates.value = dRx to dTx
+                                prevTs = now
+                                _trafficRates.value = downBps to upBps
                                 _totalBytes.value = rx to tx
-                                val now = System.currentTimeMillis()
-                                if (now - lastNotifAt >= 3000L) {
-                                    lastNotifAt = now
-                                    val downMbps = dRx * 0.000008
-                                    val upMbps = dTx * 0.000008
-                                    val notifText = String.format(
-                                        Locale.getDefault(),
-                                        "%s · ↓ %.1f ↑ %.1f Мбит/с",
-                                        profile.name, downMbps, upMbps,
-                                    )
-                                    AwgForegroundService.startOrUpdate(app, notifText, update = true)
-                                }
                             }
                             line.startsWith("AWG_ERR ") -> {
                                 val err = line.removePrefix("AWG_ERR ").trim()

@@ -1,248 +1,308 @@
 package com.mrtt.client
 
-import android.animation.ValueAnimator
-import android.graphics.*
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.ColorUtils
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.isActive
-import kotlin.math.*
 
+/**
+ * Battery-friendly CRIMSON Power Core:
+ * - Zero GPU frame loop when disconnected (0 FPS idle).
+ * - Smooth lightweight Compose transition ONLY while connecting.
+ * - Clean precision crimson double-bezel glow when connected.
+ */
 @Composable
-internal fun ConnectionOrb(connected: Boolean, busy: Boolean, label: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun ConnectionOrb(
+    connected: Boolean,
+    busy: Boolean,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val colors = MaterialTheme.colorScheme
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale = animateFloatAsState(
-        if (pressed) .93f else 1f,
-        androidx.compose.animation.core.spring(dampingRatio = .65f, stiffness = 1500f),
-        label = "orb press",
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 1400f),
+        label = "core_press",
     )
-    var focused by remember { mutableStateOf(false) }
-    var frame by remember { mutableLongStateOf(0L) }
-    val motion = remember { OrbMotion() }
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            motion.lastFrame = 0L
-            while (isActive && ValueAnimator.areAnimatorsEnabled()) frame = withFrameMillis { it }
-        }
+
+    val ringColor by animateColorAsState(
+        targetValue = when {
+            connected -> colors.primary
+            busy -> colors.secondary
+            else -> Color(0xFF3A2428)
+        },
+        animationSpec = tween(320),
+        label = "core_ring",
+    )
+
+    val glyphColor by animateColorAsState(
+        targetValue = when {
+            connected -> Color.White
+            busy -> colors.secondary
+            else -> Color(0xFFD6D6DC)
+        },
+        animationSpec = tween(260),
+        label = "core_glyph",
+    )
+
+    val spinAngle = if (busy) {
+        val transition = rememberInfiniteTransition(label = "core_spin")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1350, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "spin_deg",
+        ).value
+    } else {
+        0f
     }
+
+    val activeHaloAlpha = if (connected) {
+        val transition = rememberInfiniteTransition(label = "core_breathe")
+        transition.animateFloat(
+            initialValue = 0.22f,
+            targetValue = 0.42f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "halo_alpha",
+        ).value
+    } else {
+        0f
+    }
+
     Box(
-        modifier
+        modifier = modifier
             .semantics { contentDescription = label }
-            .onFocusChanged { focused = it.isFocused }
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-            .drawWithCache {
-                val artwork = OrbArtwork(
-                    x = size.width / 2f,
-                    y = size.height / 2f,
-                    radius = (size.minDimension * .28f).coerceAtLeast(1f),
-                    dp = 1.dp.toPx(),
-                    day = colors.background.luminance() > .5f,
-                    ink = colors.primary.toArgb(),
-                    highlight = colors.secondary.toArgb(),
-                    muted = colors.onSurfaceVariant.toArgb(),
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height / 2f
+            val outerR = size.minDimension * 0.40f
+
+            // Ambient crimson halo ONLY when connected or connecting
+            if (connected || busy) {
+                val glowAlpha = if (connected) activeHaloAlpha else 0.26f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            colors.primary.copy(alpha = glowAlpha),
+                            colors.primary.copy(alpha = glowAlpha * 0.35f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(cx, cy),
+                        radius = outerR * 1.48f,
+                    ),
+                    radius = outerR * 1.48f,
+                    center = Offset(cx, cy),
                 )
-                onDrawBehind {
-                    artwork.draw(drawContext.canvas.nativeCanvas, motion, frame, connected, busy, focused)
-                }
             }
-    )
-}
 
-private class OrbMotion {
-    var lastFrame = 0L
-    var wave = 0f
-    var spin = 0f
-    var lit = 0f
-    var angle = 0f
-    var phase = 0f
+            // Outer recessed carbon ring
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFF1A1417), Color(0xFF0E0B0D)),
+                    startY = cy - outerR,
+                    endY = cy + outerR,
+                ),
+                radius = outerR,
+                center = Offset(cx, cy),
+            )
 
-    fun advance(now: Long, connected: Boolean, busy: Boolean, animated: Boolean) {
-        val targetWave = if (connected) 1f else if (busy) .65f else .28f
-        val targetSpin = if (busy) 1f else 0f
-        val targetLight = if (connected || busy) 1f else 0f
-        if (!animated) {
-            wave = targetWave; spin = targetSpin; lit = targetLight
-            return
+            // Outer metallic/crimson bezel stroke
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    colors = if (connected) {
+                        listOf(colors.secondary, colors.primary.copy(alpha = 0.65f))
+                    } else {
+                        listOf(ringColor.copy(alpha = 0.9f), ringColor.copy(alpha = 0.28f))
+                    },
+                    startY = cy - outerR,
+                    endY = cy + outerR,
+                ),
+                radius = outerR,
+                center = Offset(cx, cy),
+                style = Stroke(width = if (connected) 2.2.dp.toPx() else 1.4.dp.toPx()),
+            )
+
+            // Inner core disc
+            val innerR = outerR * 0.84f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = if (connected) {
+                        listOf(Color(0xFF3E0A12), Color(0xFF1A090C), Color(0xFF100B0D))
+                    } else {
+                        listOf(Color(0xFF1D171A), Color(0xFF120F11), Color(0xFF0B0A0C))
+                    },
+                    center = Offset(cx, cy - innerR * 0.25f),
+                    radius = innerR * 1.35f,
+                ),
+                radius = innerR,
+                center = Offset(cx, cy),
+            )
+
+            // Subtle inner precision track
+            drawCircle(
+                color = if (connected) colors.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.06f),
+                radius = innerR,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.dp.toPx()),
+            )
+
+            // Rotating crimson progress arc when connecting
+            if (busy) {
+                val arcR = outerR * 1.07f
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(Color.Transparent, colors.secondary, colors.primary, Color.Transparent),
+                        center = Offset(cx, cy),
+                    ),
+                    startAngle = spinAngle,
+                    sweepAngle = 210f,
+                    useCenter = false,
+                    topLeft = Offset(cx - arcR, cy - arcR),
+                    size = Size(arcR * 2f, arcR * 2f),
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+
+            // Crisp Power Glyph
+            val gR = outerR * 0.31f
+            val strokeW = (outerR * 0.062f).coerceAtLeast(3.dp.toPx())
+            drawArc(
+                color = glyphColor,
+                startAngle = -52f,
+                sweepAngle = 284f,
+                useCenter = false,
+                topLeft = Offset(cx - gR, cy - gR),
+                size = Size(gR * 2f, gR * 2f),
+                style = Stroke(width = strokeW, cap = StrokeCap.Round),
+            )
+            drawLine(
+                color = if (connected) colors.secondary else glyphColor,
+                start = Offset(cx, cy - gR * 1.28f),
+                end = Offset(cx, cy - gR * 0.14f),
+                strokeWidth = strokeW,
+                cap = StrokeCap.Round,
+            )
         }
-        val dt = if (lastFrame == 0L) 8f else (now - lastFrame).coerceIn(0, 100).toFloat()
-        lastFrame = now
-        fun ease(value: Float, target: Float, ms: Float): Float {
-            val next = value + (target - value) * (1f - exp(-dt / ms))
-            return if (abs(next - target) < .004f) target else next
-        }
-        wave = ease(wave, targetWave, 320f)
-        spin = ease(spin, targetSpin, 240f)
-        lit = ease(lit, targetLight, 260f)
-        angle = (angle + dt * (.14f + .26f * spin)) % 360f
-        phase = (phase + dt * (.00038f + .0011f * spin)) % (2f * PI.toFloat())
     }
 }
 
-private class OrbArtwork(
-    private val x: Float,
-    private val y: Float,
-    private val radius: Float,
-    private val dp: Float,
-    private val day: Boolean,
-    private val ink: Int,
-    private val highlight: Int,
-    private val muted: Int,
-) {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val edge = Path()
-    private val box = RectF()
-    private val tile = Shader.TileMode.CLAMP
-    private val angle = Math.toRadians(241.0).toFloat()
-    private val glow = RadialGradient(x, y, radius * 1.65f, alpha(ink, 110), Color.TRANSPARENT, tile)
-    private val bodyIdle = ComposeShader(
-        RadialGradient(
-            x, y + radius * .55f, radius * 1.45f,
-            alpha(if (day) Color.WHITE else Color.rgb(34, 24, 27), 235),
-            alpha(if (day) Color.rgb(235, 228, 230) else Color.rgb(16, 13, 15), 220),
-            tile,
-        ),
-        RadialGradient(
-            x + radius * .65f * cos(angle), y + radius * .65f * sin(angle), radius * .85f,
-            alpha(ink, if (day) 38 else 42), Color.TRANSPARENT, tile,
-        ),
-        PorterDuff.Mode.SRC_OVER,
-    )
-    private val bodyActive = ComposeShader(
-        RadialGradient(
-            x, y + radius * .5f, radius * 1.45f,
-            alpha(ink, if (day) 75 else 115),
-            alpha(if (day) Color.rgb(255, 226, 228) else Color.rgb(28, 8, 11), 235),
-            tile,
-        ),
-        RadialGradient(
-            x + radius * .6f * cos(angle), y + radius * .6f * sin(angle), radius * .85f,
-            alpha(highlight, if (day) 115 else 155), Color.TRANSPARENT, tile,
-        ),
-        PorterDuff.Mode.SRC_OVER,
-    )
-    private val rimIdle = LinearGradient(
-        0f, y - radius, 0f, y + radius,
-        alpha(if (day) Color.BLACK else Color.WHITE, if (day) 38 else 75),
-        alpha(ink, 70),
-        tile,
-    )
-    private val rimActive = LinearGradient(
-        0f, y - radius, 0f, y + radius,
-        alpha(highlight, 245),
-        alpha(ink, 165),
-        tile,
-    )
-    private val runner = SweepGradient(
-        x, y,
-        intArrayOf(Color.TRANSPARENT, highlight, ink, Color.TRANSPARENT),
-        floatArrayOf(0f, .48f, .62f, .64f),
-    )
-    private val theta = FloatArray(144) { it * (2 * PI / 144).toFloat() }
-    private val xs = FloatArray(theta.size) { cos(theta[it]) }
-    private val ys = FloatArray(theta.size) { sin(theta[it]) }
-    private val waveSin = FloatArray(theta.size) { sin(8 * theta[it]) }
-    private val waveCos = FloatArray(theta.size) { cos(8 * theta[it]) }
-    private val curveSin = FloatArray(theta.size) { sin(3 * theta[it]) }
-    private val curveCos = FloatArray(theta.size) { cos(3 * theta[it]) }
-
-    fun draw(canvas: Canvas, state: OrbMotion, now: Long, connected: Boolean, busy: Boolean, focused: Boolean) {
-        val animated = now != 0L && ValueAnimator.areAnimatorsEnabled()
-        state.advance(now, connected, busy, animated)
-        val wave = state.wave
-        val spin = state.spin
-        val lit = state.lit
-
-        paint.shader = null
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = 1.2f * dp
-        if (lit > .01f && animated) repeat(3) { index ->
-            val travel = ((now % 3200) / 3200f + index / 3f) % 1f
-            paint.color = alpha(ink, ((1f - travel).pow(2) * 110f * wave).toInt())
-            canvas.drawCircle(x, y, radius * (1.06f + .56f * travel), paint)
+/** Crisp geometric CRIMSON shield emblem for top bar & drawer header */
+@Composable
+internal fun CrimsonShieldLogo(size: Dp = 32.dp) {
+    val primary = MaterialTheme.colorScheme.primary
+    val secondary = MaterialTheme.colorScheme.secondary
+    Canvas(modifier = Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val shield = Path().apply {
+            moveTo(w * 0.50f, h * 0.08f)
+            lineTo(w * 0.88f, h * 0.24f)
+            lineTo(w * 0.83f, h * 0.66f)
+            cubicTo(w * 0.80f, h * 0.81f, w * 0.66f, h * 0.91f, w * 0.50f, h * 0.96f)
+            cubicTo(w * 0.34f, h * 0.91f, w * 0.20f, h * 0.81f, w * 0.17f, h * 0.66f)
+            lineTo(w * 0.12f, h * 0.24f)
+            close()
         }
-
-        paint.style = Paint.Style.FILL
-        if (lit > .01f) {
-            paint.shader = glow
-            paint.alpha = (255f * lit).toInt()
-            canvas.drawCircle(x, y, radius * 1.65f, paint)
+        drawPath(shield, color = Color(0xFF171114))
+        drawPath(
+            shield,
+            color = primary,
+            style = Stroke(width = w * 0.075f, join = StrokeJoin.Round),
+        )
+        val diamond = Path().apply {
+            moveTo(w * 0.50f, h * 0.30f)
+            lineTo(w * 0.68f, h * 0.50f)
+            lineTo(w * 0.50f, h * 0.72f)
+            lineTo(w * 0.32f, h * 0.50f)
+            close()
         }
-
-        edge.rewind()
-        val s8 = sin(state.phase * 8); val c8 = cos(state.phase * 8)
-        val s3 = sin(state.phase * 3); val c3 = cos(state.phase * 3)
-        for (i in theta.indices) {
-            val swell = 1f + wave * (.055f * (waveSin[i] * c8 + waveCos[i] * s8) + .018f * (curveSin[i] * c3 - curveCos[i] * s3))
-            val px = x + radius * swell * xs[i]
-            val py = y + radius * swell * ys[i]
-            if (i == 0) edge.moveTo(px, py) else edge.lineTo(px, py)
-        }
-        edge.close()
-
-        paint.shader = bodyIdle
-        paint.alpha = 255
-        canvas.drawPath(edge, paint)
-
-        if (lit > .01f) {
-            paint.shader = bodyActive
-            paint.alpha = (255f * lit).toInt()
-            canvas.drawPath(edge, paint)
-        }
-
-        paint.style = Paint.Style.STROKE
-        paint.shader = if (lit > .35f) rimActive else rimIdle
-        paint.alpha = 255
-        paint.strokeWidth = (1.3f + .6f * lit) * dp
-        canvas.drawPath(edge, paint)
-
-        if (focused) {
-            paint.shader = null; paint.color = highlight; paint.strokeWidth = 2f * dp
-            canvas.drawCircle(x, y, radius * 1.2f, paint)
-        }
-        if (spin > .01f) {
-            canvas.save()
-            canvas.rotate(state.angle * 2f, x, y)
-            paint.shader = runner; paint.alpha = (255f * spin).toInt()
-            paint.strokeWidth = 3.2f * dp; paint.strokeCap = Paint.Cap.ROUND
-            val ring = radius * 1.15f
-            box.set(x - ring, y - ring, x + ring, y + ring)
-            canvas.drawArc(box, 0f, 225f, false, paint)
-            canvas.restore()
-        }
-
-        paint.shader = null
-        val glyphColor = ColorUtils.blendARGB(muted, if (day) ink else Color.WHITE, lit)
-        paint.color = glyphColor
-        paint.strokeWidth = radius * .06f
-        paint.strokeCap = Paint.Cap.ROUND
-        val glyph = radius * .33f
-        box.set(x - glyph, y - glyph, x + glyph, y + glyph)
-        canvas.drawArc(box, -55f, 290f, false, paint)
-        canvas.drawLine(x, y - glyph * 1.3f, x, y - glyph * .15f, paint)
+        drawPath(diamond, brush = Brush.verticalGradient(listOf(secondary, primary)))
     }
+}
 
-    private fun alpha(color: Int, value: Int) = ColorUtils.setAlphaComponent(color, value.coerceIn(0, 255))
+/** Razor-sharp circular Finland flag drawn via Canvas (works identically on all Android ROMs) */
+@Composable
+internal fun FinlandFlagBadge(size: Dp = 28.dp) {
+    Canvas(modifier = Modifier.size(size)) {
+        val r = this.size.minDimension / 2f
+        val circlePath = Path().apply {
+            addOval(androidx.compose.ui.geometry.Rect(0f, 0f, this@Canvas.size.width, this@Canvas.size.height))
+        }
+        clipPath(circlePath) {
+            drawRect(Color.White)
+            val finBlue = Color(0xFF003580)
+            val crossH = this.size.height * 0.27f
+            val crossW = this.size.width * 0.27f
+            drawRect(
+                color = finBlue,
+                topLeft = Offset(0f, (this.size.height - crossH) / 2f),
+                size = Size(this.size.width, crossH),
+            )
+            drawRect(
+                color = finBlue,
+                topLeft = Offset(this.size.width * 0.28f, 0f),
+                size = Size(crossW, this.size.height),
+            )
+        }
+        drawCircle(
+            color = Color.White.copy(alpha = 0.18f),
+            radius = r,
+            style = Stroke(width = 1.dp.toPx()),
+        )
+    }
 }

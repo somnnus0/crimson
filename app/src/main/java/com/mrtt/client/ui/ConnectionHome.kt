@@ -3,12 +3,12 @@ package com.mrtt.client
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,10 +23,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,15 +50,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,10 +80,22 @@ internal fun ConnectionHome(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Unit) { AwgStore.ensureLoaded(context) }
+    LaunchedEffect(Unit) {
+        AwgStore.ensureLoaded(context)
+        if (AwgStore.autoNetworkSwitch.value && !AwgManager.running.value && !TunnelManager.running.value) {
+            if (CrimsonDiagnostics.isOnCellular(context)) {
+                AwgStore.setEngineMode(context, CrimsonEngineMode.MRTT)
+            } else if (CrimsonDiagnostics.isOnWifi(context)) {
+                AwgStore.setEngineMode(context, CrimsonEngineMode.AWG)
+            }
+        }
+    }
 
     val engineMode by AwgStore.engineMode.collectAsStateWithLifecycle()
     val isAwgMode = engineMode == CrimsonEngineMode.AWG
+    val ecoMode by AwgStore.ecoMode.collectAsStateWithLifecycle()
+    val dnsPreset by AwgStore.dnsPreset.collectAsStateWithLifecycle()
+    val customMtu by AwgStore.customMtu.collectAsStateWithLifecycle()
 
     val awgProfiles by AwgStore.profiles.collectAsStateWithLifecycle()
     val awgActiveId by AwgStore.activeId.collectAsStateWithLifecycle()
@@ -87,38 +108,42 @@ internal fun ConnectionHome(
     val awgError by AwgManager.lastError.collectAsStateWithLifecycle()
 
     val peer by settingsStore.peer.collectAsStateWithLifecycle(initialValue = null)
-    val hideAddress by settingsStore.hideProfileAddress.collectAsStateWithLifecycle(initialValue = true)
     val loadedProfileId by settingsStore.currentProfileId.collectAsStateWithLifecycle<String?>(initialValue = null)
     val profilesStore = remember(context) { ProfilesStore(context) }
-    val profiles by profilesStore.profiles.collectAsStateWithLifecycle<List<ConnectionProfile>?>(initialValue = null)
-    val mrttProfile = profiles?.firstOrNull { it.id == loadedProfileId }
+    val mrttProfiles by profilesStore.profiles.collectAsStateWithLifecycle<List<ConnectionProfile>?>(initialValue = null)
+    val mrttProfile = mrttProfiles?.firstOrNull { it.id == loadedProfileId }
     val mrttRunning by TunnelManager.running.collectAsStateWithLifecycle()
     val mrttStarting by TunnelManager.isConnecting.collectAsStateWithLifecycle()
     val mrttReconnecting by TunnelManager.isReconnecting.collectAsStateWithLifecycle()
     val mrttStats by TunnelManager.stats.collectAsStateWithLifecycle()
     val mrttSince by TunnelManager.connectedSinceMs.collectAsStateWithLifecycle()
+    val mrttRates by TunnelManager.trafficRates.collectAsStateWithLifecycle()
 
-    var showAwgSheet by remember { mutableStateOf(false) }
+    val diagResult by CrimsonDiagnostics.result.collectAsStateWithLifecycle()
+    val diagChecking by CrimsonDiagnostics.checking.collectAsStateWithLifecycle()
+
+    var cardExpanded by rememberSaveable { mutableStateOf(true) }
+    var showServerPicker by remember { mutableStateOf(false) }
 
     val colors = MaterialTheme.colorScheme
     val running = if (isAwgMode) awgRunning else mrttRunning
     val busy = if (isAwgMode) awgStarting else (mrttStarting || mrttReconnecting)
     val otherRunning = if (isAwgMode) (mrttRunning || mrttStarting) else (awgRunning || awgStarting)
     val activeSince = if (isAwgMode) awgSince else mrttSince
-    val action = if (running || busy) "РћС‚РєР»СЋС‡РёС‚СЊ" else "РџРѕРґРєР»СЋС‡РёС‚СЊ"
+    val actionLabel = if (running || busy) "Отключить" else "Подключить"
 
     fun importFromClipboard() {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val raw = cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
         if (raw.isBlank()) {
-            Toast.makeText(context, "Р‘СѓС„РµСЂ РѕР±РјРµРЅР° РїСѓСЃС‚ вЂ” СЃРєРѕРїРёСЂСѓР№С‚Рµ РєР»СЋС‡ РёР· Р±РѕС‚Р°", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Буфер обмена пуст — скопируйте ключ из бота", Toast.LENGTH_SHORT).show()
             return
         }
         val parsedAwg = AwgParser.parse(raw)
         if (parsedAwg != null) {
             val saved = AwgStore.upsertAndSelect(context, parsedAwg)
             AwgStore.setEngineMode(context, CrimsonEngineMode.AWG)
-            Toast.makeText(context, "вњ… РџСЂРѕС„РёР»СЊ В«${saved.name}В» РґРѕР±Р°РІР»РµРЅ", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, "Профиль «${saved.name}» добавлен", Toast.LENGTH_SHORT).show()
             return
         }
         val parsedMrtt = LegacyMrttLink.importProfile(raw)
@@ -127,359 +152,653 @@ internal fun ConnectionHome(
                 profilesStore.saveProfile(parsedMrtt)
                 profilesStore.applyProfile(context, parsedMrtt.id)
                 AwgStore.setEngineMode(context, CrimsonEngineMode.MRTT)
-                Toast.makeText(context, "вњ… РћР±С…РѕРґ В«${parsedMrtt.name}В» РґРѕР±Р°РІР»РµРЅ", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Обход «${parsedMrtt.name}» добавлен", Toast.LENGTH_SHORT).show()
             }
             return
         }
-        Toast.makeText(context, "РЎРєРѕРїРёСЂСѓР№С‚Рµ РєР»СЋС‡ awg://, .conf РёР»Рё mrtt:// РёР· Р±РѕС‚Р°", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Скопируйте ключ awg://, .conf или mrtt:// из бота", Toast.LENGTH_LONG).show()
+    }
+
+    fun toggleConnection() {
+        if (isAwgMode) {
+            when {
+                awgRunning || awgStarting -> AwgManager.stop(context)
+                awgProfile == null -> {
+                    Toast.makeText(context, "Добавьте ключ Финляндия (awg://) кнопкой справа внизу", Toast.LENGTH_SHORT).show()
+                }
+                else -> MainActivity.currentActivity?.prepareVpnThen {
+                    if (mrttRunning || mrttStarting) TunnelControl.stopMrttOnly(context)
+                    AwgManager.start(context, awgProfile)
+                }
+            }
+        } else {
+            when {
+                mrttRunning || mrttStarting || mrttReconnecting -> TunnelControl.stop(context)
+                mrttProfile == null || peer.isNullOrBlank() -> {
+                    Toast.makeText(context, "Добавьте ключ обхода (mrtt://) кнопкой справа внизу", Toast.LENGTH_SHORT).show()
+                }
+                else -> MainActivity.currentActivity?.prepareVpnThen {
+                    if (awgRunning || awgStarting) AwgManager.stop(context)
+                    onConnectRequested()
+                    TunnelControl.startFromSavedSettings(context)
+                }
+            }
+        }
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ModePillSwitcher(
-            isAwgMode = isAwgMode,
-            awgActive = awgRunning || awgStarting,
-            mrttActive = mrttRunning || mrttStarting || mrttReconnecting,
-            onSelect = { targetMode ->
-                AwgStore.setEngineMode(context, targetMode)
-            },
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(6.dp))
 
-        Spacer(Modifier.height(6.dp))
+            // ═══ Большой таймер сессии ═══
+            ConnectionUptime(since = activeSince, active = running)
 
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val orbSize = minOf(252.dp, maxWidth, (maxHeight - if (running) 136.dp else 64.dp).coerceAtLeast(92.dp))
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Spacer(Modifier.height(6.dp))
+
+            // ═══ Статус-пилюля ═══
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ConnectionOrb(running, busy, action, Modifier.size(orbSize)) {
-                    if (isAwgMode) {
-                        when {
-                            awgRunning || awgStarting -> AwgManager.stop(context)
-                            awgProfile == null -> {
-                                Toast.makeText(context, "Р’СЃС‚Р°РІСЊС‚Рµ РєР»СЋС‡ Р¤РёРЅР»СЏРЅРґРёСЏ (awg://) РёР· Р±РѕС‚Р°", Toast.LENGTH_SHORT).show()
-                            }
-                            else -> MainActivity.currentActivity?.prepareVpnThen {
-                                if (mrttRunning || mrttStarting) TunnelControl.stopMrttOnly(context)
-                                AwgManager.start(context, awgProfile)
-                            }
-                        }
-                    } else {
-                        when {
-                            mrttRunning || mrttStarting || mrttReconnecting -> TunnelControl.stop(context)
-                            mrttProfile == null || peer.isNullOrBlank() ->
-                                Toast.makeText(context, "Р’СЃС‚Р°РІСЊС‚Рµ РєР»СЋС‡ РѕР±С…РѕРґР° (mrtt://) РёР»Рё РІС‹Р±РµСЂРёС‚Рµ РїСЂРѕС„РёР»СЊ", Toast.LENGTH_SHORT).show()
-                            else -> MainActivity.currentActivity?.prepareVpnThen {
-                                if (awgRunning || awgStarting) AwgManager.stop(context)
-                                onConnectRequested()
-                                TunnelControl.startFromSavedSettings(context)
-                            }
-                        }
-                    }
+                val dotColor = when {
+                    running -> colors.primary
+                    busy -> Color(0xFFFFB74D)
+                    otherRunning -> colors.primary.copy(alpha = 0.65f)
+                    else -> Color(0xFF6E6E78)
                 }
-
+                Box(
+                    Modifier
+                        .size(8.dp)
+                        .background(dotColor, CircleShape)
+                )
                 Text(
-                    when {
-                        isAwgMode && awgStarting -> "РџРѕРґРєР»СЋС‡РµРЅРёРµ AmneziaWGвЂ¦"
-                        isAwgMode && awgRunning -> "Р—Р°С‰РёС‰РµРЅРѕ В· Р¤РёРЅР»СЏРЅРґРёСЏ"
+                    text = when {
+                        isAwgMode && awgStarting -> "Подключение AmneziaWG…"
+                        isAwgMode && awgRunning -> "Защищено · Финляндия"
                         !isAwgMode && busy && mrttStats.startsWith("VK:") -> mrttStats
-                        !isAwgMode && mrttReconnecting -> "РџРµСЂРµРїРѕРґРєР»СЋС‡РµРЅРёРµвЂ¦"
-                        !isAwgMode && mrttStarting -> "РџРѕРґРєР»СЋС‡РµРЅРёРµ РѕР±С…РѕРґР°вЂ¦"
-                        !isAwgMode && mrttRunning -> "Р—Р°С‰РёС‰РµРЅРѕ В· Р¤РёРЅР»СЏРЅРґРёСЏ (Р‘РЎ)"
-                        otherRunning -> if (isAwgMode) "РђРєС‚РёРІРµРЅ СЂРµР¶РёРј Р‘РЎ (РЅР°Р¶РјРёС‚Рµ РґР»СЏ РїРµСЂРµРєР»СЋС‡РµРЅРёСЏ)" else "РђРєС‚РёРІРµРЅ СЂРµР¶РёРј Wi-Fi (РЅР°Р¶РјРёС‚Рµ РґР»СЏ РїРµСЂРµРєР»СЋС‡РµРЅРёСЏ)"
-                        else -> "РћС‚РєР»СЋС‡РµРЅРѕ"
+                        !isAwgMode && mrttReconnecting -> "Переподключение…"
+                        !isAwgMode && mrttStarting -> "Подключение обхода БС…"
+                        !isAwgMode && mrttRunning -> "Защищено · Обход БС"
+                        otherRunning -> if (isAwgMode) "Работает Обход БС" else "Работает Wi-Fi (AWG)"
+                        else -> "Отключено"
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (running || busy) colors.primary else colors.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
+                    color = if (running || busy) colors.onBackground else colors.onSurfaceVariant,
                 )
-
-                ConnectionUptime(since = activeSince)
-
-                if (isAwgMode) {
-                    if (awgRunning) {
-                        val (down, up) = awgRates
+                if (diagResult?.ok == true && diagResult!!.pingMs > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = colors.primary.copy(alpha = 0.16f),
+                    ) {
                         Text(
-                            String.format(Locale.getDefault(), "в†“ %.2f   в†‘ %.2f РњР±РёС‚/СЃ", down * 0.000008, up * 0.000008),
-                            style = MaterialTheme.typography.bodyMedium,
+                            text = "${diagResult!!.pingMs} мс",
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.secondary,
                         )
-                        val totalMb = (awgTotal.first + awgTotal.second) / (1024.0 * 1024.0)
-                        Text(
-                            String.format(Locale.getDefault(), "РЎРµСЃСЃРёСЏ: %.1f РњР‘ В· AmneziaWG", totalMb),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                    } else if (awgError.isNotBlank()) {
-                        Text(
-                            awgError,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.error,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                } else {
-                    if (mrttRunning) TrafficRates()
-                    if (mrttRunning || busy) {
-                        val workers by TunnelManager.activeWorkers.collectAsStateWithLifecycle()
-                        Text("РђРєС‚РёРІРЅС‹С… РїРѕС‚РѕРєРѕРІ Р‘РЎ: $workers", style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
                     }
                 }
             }
+
+            Spacer(Modifier.height(14.dp))
+
+            // ═══ Центральное ядро подключения CRIMSON ═══
+            ConnectionOrb(
+                connected = running,
+                busy = busy,
+                label = actionLabel,
+                modifier = Modifier.size(198.dp),
+                onClick = ::toggleConnection,
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            // Подпись под кнопкой / живая скорость
+            if (running) {
+                val (downBps, upBps) = if (isAwgMode) awgRates else (mrttRates.lastOrNull() ?: (0L to 0L))
+                Text(
+                    text = String.format(
+                        Locale.getDefault(),
+                        "↓ %.2f   ↑ %.2f Мбит/с",
+                        downBps * 0.000008,
+                        upBps * 0.000008,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onBackground,
+                )
+                val meta = if (isAwgMode) {
+                    val mb = (awgTotal.first + awgTotal.second) / (1024.0 * 1024.0)
+                    String.format(Locale.getDefault(), "Сессия: %.1f МБ · AmneziaWG", mb)
+                } else {
+                    val workers by TunnelManager.activeWorkers.collectAsStateWithLifecycle()
+                    "Активных потоков БС: $workers"
+                }
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = if (busy) "Установка защищённого канала…" else "Нажмите для подключения",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
+                if (isAwgMode && awgError.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = awgError,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.error,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // ═══ Быстрые действия: Тест IP/пинга и Смена режима ═══
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                val pillShape = RoundedCornerShape(16.dp)
+                Surface(
+                    onClick = {
+                        if (!diagChecking) scope.launch { CrimsonDiagnostics.runCheck() }
+                    },
+                    modifier = Modifier.weight(1f).mrttGlass(pillShape),
+                    shape = pillShape,
+                    color = Color.Transparent,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        if (diagChecking) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(15.dp),
+                                strokeWidth = 2.dp,
+                                color = colors.primary,
+                            )
+                        } else {
+                            Icon(
+                                Icons.Filled.Speed,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = if (diagChecking) "Проверка…" else "Тест IP и пинга",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = {
+                        val next = if (isAwgMode) CrimsonEngineMode.MRTT else CrimsonEngineMode.AWG
+                        AwgStore.setEngineMode(context, next)
+                    },
+                    modifier = Modifier.weight(1f).mrttGlass(pillShape),
+                    shape = pillShape,
+                    color = Color.Transparent,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.SwapHoriz,
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = if (isAwgMode) "В режим БС" else "В режим Wi-Fi",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+
+            // ═══ Инфо-карточка канала CRIMSON (сворачиваемая) ═══
+            val infoShape = RoundedCornerShape(22.dp)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .mrttGlass(infoShape),
+                shape = infoShape,
+                color = Color.Transparent,
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { cardExpanded = !cardExpanded },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "Канал CRIMSON · Безлимит ∞",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.onSurface,
+                            )
+                            Text(
+                                text = if (isAwgMode) "Режим: Wi-Fi / Дом (AmneziaWG)" else "Режим: Мобильный обход БС (MRTT)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.onSurfaceVariant,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(colors.primary.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (cardExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                contentDescription = null,
+                                tint = colors.secondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = cardExpanded) {
+                        Column(
+                            modifier = Modifier.padding(top = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            CapabilityRow(
+                                icon = Icons.Filled.Shield,
+                                text = "AdGuard 480k — блокировка рекламы на DNS",
+                                accent = Color(0xFFFF4D5A),
+                            )
+                            CapabilityRow(
+                                icon = Icons.Filled.Public,
+                                text = "Чистый финский IP · YouTube, Gemini, игры",
+                                accent = Color(0xFFFFB74D),
+                            )
+                            CapabilityRow(
+                                icon = Icons.Filled.Bolt,
+                                text = if (ecoMode) "Эко-движок включён — мин. нагрев и батарея"
+                                else "Максимальная производительность",
+                                accent = Color(0xFF4CAF50),
+                            )
+
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 2.dp),
+                                color = Color.White.copy(alpha = 0.08f),
+                            )
+
+                            val check = diagResult
+                            if (check != null && check.ok) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        Icons.Filled.CheckCircle,
+                                        contentDescription = null,
+                                        tint = Color(0xFF4CAF50),
+                                        modifier = Modifier.size(15.dp),
+                                    )
+                                    Spacer(Modifier.width(7.dp))
+                                    Text(
+                                        text = "IP: ${check.ip} (${check.country}) · ${check.pingMs} мс · AdGuard ${if (check.adguardActive) "ОК" else "—"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            } else {
+                                val dnsLabel = when (dnsPreset) {
+                                    CrimsonDnsPreset.ADGUARD_VPS -> "AdGuard VPS"
+                                    CrimsonDnsPreset.CLOUDFLARE -> "Cloudflare 1.1.1.1"
+                                    CrimsonDnsPreset.QUAD9 -> "Quad9 9.9.9.9"
+                                    else -> "Свой DNS"
+                                }
+                                Text(
+                                    text = "DNS: $dnsLabel  ·  MTU: $customMtu  ·  Обход БС готов",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
         }
 
-        val cardShape = RoundedCornerShape(22.dp)
+        // ═══ Нижний плавающий док выбора сервера + быстрая вставка ключа ═══
+        val dockShape = RoundedCornerShape(22.dp)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            val loadingProfile = !isAwgMode && (loadedProfileId == null || profiles == null)
-            val titleText = if (isAwgMode) {
-                awgProfile?.name ?: "РљР»СЋС‡ Р¤РёРЅР»СЏРЅРґРёСЏ РЅРµ РґРѕР±Р°РІР»РµРЅ"
+            val serverTitle = if (isAwgMode) {
+                awgProfile?.name ?: "Финляндия (нет ключа)"
             } else {
-                mrttProfile?.name ?: if (loadingProfile) "" else "РљР»СЋС‡ РѕР±С…РѕРґР° (Р‘РЎ) РЅРµ РІС‹Р±СЂР°РЅ"
+                mrttProfile?.name ?: "Финляндия · БС (нет ключа)"
             }
-            val subText = if (isAwgMode) {
-                if (awgProfile != null) {
-                    if (hideAddress) "AmneziaWG В· Р¤РёРЅР»СЏРЅРґРёСЏ" else awgProfile.endpoint
-                } else {
-                    "РќР°Р¶РјРёС‚Рµ рџ“‹ СЃРїСЂР°РІР°, С‡С‚РѕР±С‹ РІСЃС‚Р°РІРёС‚СЊ РєР»СЋС‡"
-                }
-            } else {
-                if (hideAddress && mrttProfile != null && android.os.Build.VERSION.SDK_INT < 31) "вЂўвЂўвЂўвЂўвЂўвЂўвЂўвЂў"
-                else mrttProfile?.peer ?: if (loadingProfile) "" else "РќР°Р¶РјРёС‚Рµ рџ“‹ РёР»Рё РІС‹Р±РµСЂРёС‚Рµ РїСЂРѕС„РёР»СЊ"
-            }
+            val protocolTag = if (isAwgMode) "AWG" else "БС"
 
             Surface(
-                onClick = { if (isAwgMode) showAwgSheet = true else openProfiles() },
-                modifier = Modifier.weight(1f).mrttGlass(cardShape),
-                shape = cardShape,
-                color = Color.Transparent,
-                contentColor = colors.onSurface,
-            ) {
-                Column(Modifier.padding(horizontal = 18.dp, vertical = 13.dp)) {
-                    Text(
-                        titleText,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val shouldBlur = !isAwgMode && hideAddress && mrttProfile != null
-                    Text(
-                        subText,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = if (shouldBlur) Modifier.blur(7.dp).clearAndSetSemantics {} else Modifier,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            Surface(
-                onClick = { importFromClipboard() },
+                onClick = { showServerPicker = true },
                 modifier = Modifier
-                    .size(58.dp)
-                    .mrttGlass(cardShape, selected = true),
-                shape = cardShape,
+                    .weight(1f)
+                    .height(60.dp)
+                    .mrttGlass(dockShape),
+                shape = dockShape,
                 color = Color.Transparent,
-                contentColor = colors.primary,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FinlandFlagBadge(size = 28.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = serverTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = if (isAwgMode) "Wi-Fi · Быстрый канал" else "Мобильная сеть · Обход БС",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.primary.copy(alpha = 0.18f))
+                            .border(0.75.dp, colors.primary.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            text = protocolTag,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = colors.secondary,
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = colors.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            // Правая кнопка: быстрая вставка ключа из буфера
+            Surface(
+                onClick = ::importFromClipboard,
+                modifier = Modifier
+                    .size(60.dp)
+                    .mrttGlass(dockShape, selected = true),
+                shape = dockShape,
+                color = Color.Transparent,
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Filled.ContentPaste,
-                        contentDescription = "Р’СЃС‚Р°РІРёС‚СЊ РєР»СЋС‡ РёР· Р±СѓС„РµСЂР°",
-                        tint = colors.primary,
-                        modifier = Modifier.size(24.dp),
+                        contentDescription = "Вставить ключ из буфера",
+                        tint = colors.secondary,
+                        modifier = Modifier.size(23.dp),
                     )
                 }
             }
         }
     }
 
-    if (showAwgSheet) {
-        AwgProfilesDialog(
-            profiles = awgProfiles,
-            activeId = awgActiveId,
-            onSelect = { id ->
+    if (showServerPicker) {
+        UnifiedServerPickerDialog(
+            isAwgMode = isAwgMode,
+            awgProfiles = awgProfiles,
+            awgActiveId = awgActiveId,
+            mrttProfiles = mrttProfiles.orEmpty(),
+            mrttActiveId = loadedProfileId,
+            onPickAwg = { id ->
                 AwgStore.selectProfile(context, id)
-                showAwgSheet = false
+                AwgStore.setEngineMode(context, CrimsonEngineMode.AWG)
+                showServerPicker = false
             },
-            onDelete = { id ->
+            onDeleteAwg = { id ->
                 AwgStore.deleteProfile(context, id)
             },
-            onPaste = {
-                importFromClipboard()
-                showAwgSheet = false
+            onPickMrtt = { id ->
+                scope.launch {
+                    profilesStore.applyProfile(context, id)
+                    AwgStore.setEngineMode(context, CrimsonEngineMode.MRTT)
+                    showServerPicker = false
+                }
             },
-            onClose = { showAwgSheet = false },
+            onPasteKey = {
+                importFromClipboard()
+                showServerPicker = false
+            },
+            onOpenAllProfiles = {
+                showServerPicker = false
+                openProfiles()
+            },
+            onClose = { showServerPicker = false },
         )
     }
 }
 
 @Composable
-private fun ModePillSwitcher(
-    isAwgMode: Boolean,
-    awgActive: Boolean,
-    mrttActive: Boolean,
-    onSelect: (String) -> Unit,
-) {
-    val outerShape = RoundedCornerShape(22.dp)
-    val pillShape = RoundedCornerShape(18.dp)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .mrttGlass(outerShape)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        ModePillItem(
-            selected = isAwgMode,
-            live = awgActive,
-            title = "рџ‡«рџ‡® Р¤РёРЅР»СЏРЅРґРёСЏ",
-            subtitle = "Wi-Fi В· AWG",
-            icon = Icons.Filled.Wifi,
-            shape = pillShape,
-            modifier = Modifier.weight(1f),
-            onClick = { onSelect(CrimsonEngineMode.AWG) },
-        )
-        ModePillItem(
-            selected = !isAwgMode,
-            live = mrttActive,
-            title = "рџ‡«рџ‡® Р¤РёРЅР»СЏРЅРґРёСЏ В· Р‘РЎ",
-            subtitle = "РњРѕР±РёР»СЊРЅС‹Р№ РѕР±С…РѕРґ",
-            icon = Icons.Filled.Shield,
-            shape = pillShape,
-            modifier = Modifier.weight(1f),
-            onClick = { onSelect(CrimsonEngineMode.MRTT) },
-        )
-    }
-}
-
-@Composable
-private fun ModePillItem(
-    selected: Boolean,
-    live: Boolean,
-    title: String,
-    subtitle: String,
+private fun CapabilityRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    shape: RoundedCornerShape,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
+    text: String,
+    accent: Color,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val mod = if (selected) {
-        modifier
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    listOf(colors.primary.copy(alpha = 0.28f), colors.primary.copy(alpha = 0.12f))
-                )
-            )
-            .border(1.dp, colors.primary.copy(alpha = 0.65f), shape)
-            .clickable(onClick = onClick)
-    } else {
-        modifier
-            .clip(shape)
-            .clickable(onClick = onClick)
-    }
-
-    Row(
-        modifier = mod.padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (selected) colors.primary else colors.onSurfaceVariant,
+            tint = accent,
             modifier = Modifier.size(16.dp),
         )
-        Spacer(Modifier.width(7.dp))
-        Column(modifier = Modifier.weight(1f, fill = false)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.5.sp),
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (live) {
-                    Spacer(Modifier.width(5.dp))
-                    Box(Modifier.size(6.dp).background(colors.primary, CircleShape))
-                }
-            }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = if (selected) colors.primary.copy(alpha = 0.9f) else colors.onSurfaceVariant.copy(alpha = 0.7f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        Spacer(Modifier.width(9.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
-private fun AwgProfilesDialog(
-    profiles: List<AwgProfile>,
-    activeId: String?,
-    onSelect: (String) -> Unit,
-    onDelete: (String) -> Unit,
-    onPaste: () -> Unit,
+private fun UnifiedServerPickerDialog(
+    isAwgMode: Boolean,
+    awgProfiles: List<AwgProfile>,
+    awgActiveId: String?,
+    mrttProfiles: List<ConnectionProfile>,
+    mrttActiveId: String?,
+    onPickAwg: (String) -> Unit,
+    onDeleteAwg: (String) -> Unit,
+    onPickMrtt: (String) -> Unit,
+    onPasteKey: () -> Unit,
+    onOpenAllProfiles: () -> Unit,
     onClose: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     MrttDialog(
         onDismissRequest = onClose,
-        title = { Text("РџСЂРѕС„РёР»Рё AmneziaWG") },
+        title = { Text("Выбор сервера и режима") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (profiles.isEmpty()) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = "Wi-Fi / Дом (AmneziaWG)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.secondary,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (awgProfiles.isEmpty()) {
                     Text(
-                        "РќРµС‚ РґРѕР±Р°РІР»РµРЅРЅС‹С… РєР»СЋС‡РµР№ AmneziaWG. РЎРєРѕРїРёСЂСѓР№С‚Рµ СЃСЃС‹Р»РєСѓ awg:// РёР»Рё .conf РёР· Р±РѕС‚Р° Рё РЅР°Р¶РјРёС‚Рµ В«Р’СЃС‚Р°РІРёС‚СЊ РёР· Р±СѓС„РµСЂР°В».",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Нет ключей awg:// — нажмите «Вставить из буфера» ниже.",
+                        style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )
                 } else {
-                    profiles.forEach { p ->
-                        val selected = p.id == activeId
+                    awgProfiles.forEach { p ->
+                        val selected = isAwgMode && p.id == awgActiveId
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceVariant.copy(alpha = 0.4f))
-                                .clickable { onSelect(p.id) }
+                                .background(
+                                    if (selected) colors.primary.copy(alpha = 0.18f)
+                                    else Color.White.copy(alpha = 0.04f)
+                                )
+                                .border(
+                                    width = if (selected) 1.dp else 0.5.dp,
+                                    color = if (selected) colors.primary.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.08f),
+                                    shape = RoundedCornerShape(14.dp),
+                                )
+                                .clickable { onPickAwg(p.id) }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            Icon(
+                                Icons.Filled.Wifi,
+                                contentDescription = null,
+                                tint = if (selected) colors.secondary else colors.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    text = if (selected) "вњ“ ${p.name}" else p.name,
+                                    text = p.name,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) colors.primary else colors.onSurface,
+                                    color = if (selected) colors.onSurface else colors.onSurface.copy(alpha = 0.85f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = p.endpoint,
+                                    text = "AmneziaWG · ${p.endpoint}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = colors.onSurfaceVariant,
                                     maxLines = 1,
                                 )
                             }
-                            IconButton(onClick = { onDelete(p.id) }, modifier = Modifier.size(32.dp)) {
-                                Icon(Icons.Filled.Delete, contentDescription = "РЈРґР°Р»РёС‚СЊ", tint = colors.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            IconButton(onClick = { onDeleteAwg(p.id) }, modifier = Modifier.size(30.dp)) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "Удалить",
+                                    tint = colors.onSurfaceVariant,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Мобильный обход БС (MRTT)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.secondary,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (mrttProfiles.isEmpty()) {
+                    Text(
+                        text = "Нет ключей mrtt:// — скопируйте из бота и нажмите «Вставить из буфера».",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant,
+                    )
+                } else {
+                    mrttProfiles.forEach { p ->
+                        val selected = !isAwgMode && p.id == mrttActiveId
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (selected) colors.primary.copy(alpha = 0.18f)
+                                    else Color.White.copy(alpha = 0.04f)
+                                )
+                                .border(
+                                    width = if (selected) 1.dp else 0.5.dp,
+                                    color = if (selected) colors.primary.copy(alpha = 0.6f) else Color.White.copy(alpha = 0.08f),
+                                    shape = RoundedCornerShape(14.dp),
+                                )
+                                .clickable { onPickMrtt(p.id) }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Filled.Shield,
+                                contentDescription = null,
+                                tint = if (selected) colors.secondary else colors.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = p.name,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) colors.onSurface else colors.onSurface.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Text(
+                                    text = "Обход БС · ${p.peer}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.onSurfaceVariant,
+                                    maxLines = 1,
+                                )
                             }
                         }
                     }
@@ -487,16 +806,19 @@ private fun AwgProfilesDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onPaste) { Text("Р’СЃС‚Р°РІРёС‚СЊ РёР· Р±СѓС„РµСЂР°") }
+            Row {
+                TextButton(onClick = onOpenAllProfiles) { Text("Все профили") }
+                TextButton(onClick = onPasteKey) { Text("Вставить") }
+            }
         },
         dismissButton = {
-            TextButton(onClick = onClose) { Text("Р—Р°РєСЂС‹С‚СЊ") }
+            TextButton(onClick = onClose) { Text("Закрыть") }
         },
     )
 }
 
 @Composable
-private fun ConnectionUptime(since: Long) {
+private fun ConnectionUptime(since: Long, active: Boolean) {
     var seconds by remember(since) { mutableStateOf(0L) }
     LaunchedEffect(since) {
         if (since <= 0L) {
@@ -509,10 +831,13 @@ private fun ConnectionUptime(since: Long) {
         }
     }
     Text(
-        String.format(Locale.getDefault(), "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60),
-        style = MaterialTheme.typography.bodyMedium,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .75f),
+        text = String.format(Locale.getDefault(), "%02d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60),
+        style = MaterialTheme.typography.displaySmall.copy(
+            fontSize = 36.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 2.sp,
+        ),
+        color = if (active) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.90f),
     )
 }
 
@@ -529,22 +854,20 @@ internal fun BindingDialog(profileId: String, peer: String, initialProvider: Str
     LaunchedEffect(bindings, profileId, peer) { linked = bindings.hasBinding(profileId, peer) }
     MrttDialog(
         onDismissRequest = onClose,
-        title = { Text("РЎРµСЂРІРµСЂРЅР°СЏ РїСЂРёРІСЏР·РєР°") },
+        title = { Text("Серверная привязка") },
         text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { provider = "vk" }) {
-                    Text(if (provider == "vk") "вњ“ РЎРµСЂРІРµСЂРЅР°СЏ РїСЂРёРІСЏР·РєР° VK" else "РЎРµСЂРІРµСЂРЅР°СЏ РїСЂРёРІСЏР·РєР° VK")
+                    Text(if (provider == "vk") "✓ Серверная привязка VK" else "Серверная привязка VK")
                 }
                 TextButton(onClick = { provider = "max" }) {
-                    Text(if (provider == "max") "вњ“ РЎРµСЂРІРµСЂРЅР°СЏ РїСЂРёРІСЏР·РєР° MAX" else "РЎРµСЂРІРµСЂРЅР°СЏ РїСЂРёРІСЏР·РєР° MAX")
+                    Text(if (provider == "max") "✓ Серверная привязка MAX" else "Серверная привязка MAX")
                 }
-                Text("РРјРїРѕСЂС‚РёСЂСѓР№С‚Рµ JSON РѕС‚ РІР»Р°РґРµР»СЊС†Р° СЃРµСЂРІРµСЂР° РґР»СЏ РІС‹Р±СЂР°РЅРЅРѕРіРѕ РїСЂРѕС„РёР»СЏ ($peer). Р Р°РЅРµРµ РёРјРїРѕСЂС‚РёСЂРѕРІР°РЅРЅС‹Рµ РїРѕ Р°РґСЂРµСЃСѓ РїСЂРёРІСЏР·РєРё РЅСѓР¶РЅРѕ РёРјРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ Р·Р°РЅРѕРІРѕ.")
+                Text("Импортируйте JSON от владельца сервера для выбранного профиля ($peer).")
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it.take(4096) },
-                    label = { Text("РљРѕРЅС„РёРіСѓСЂР°С†РёСЏ РїСЂРёРІСЏР·РєРё") },
+                    label = { Text("Конфигурация привязки") },
                     visualTransformation = PasswordVisualTransformation(),
                     shape = MaterialTheme.shapes.small,
                     maxLines = 4,
@@ -555,11 +878,11 @@ internal fun BindingDialog(profileId: String, peer: String, initialProvider: Str
                         scope.launch {
                             message = withContext(Dispatchers.IO) {
                                 runCatching { bindings.remove(profileId, peer) }
-                                    .fold({ "РџСЂРёРІСЏР·РєР° СѓРґР°Р»РµРЅР° РґР»СЏ $peer" }, { "РќРµ СѓРґР°Р»РѕСЃСЊ СѓРґР°Р»РёС‚СЊ РїСЂРёРІСЏР·РєСѓ" })
+                                    .fold({ "Привязка удалена для $peer" }, { "Не удалось удалить привязку" })
                             }
                             linked = bindings.hasBinding(profileId, peer)
                         }
-                    }) { Text("РЈРґР°Р»РёС‚СЊ РїСЂРёРІСЏР·РєСѓ: $peer") }
+                    }) { Text("Удалить привязку: $peer") }
                 }
             }
         },
@@ -573,25 +896,15 @@ internal fun BindingDialog(profileId: String, peer: String, initialProvider: Str
                     scope.launch {
                         message = withContext(Dispatchers.IO) {
                             runCatching { bindings.save(profileId, peer, configText, selectedProvider) }
-                                .fold({ "${it.label} СЃРѕС…СЂР°РЅРµРЅР° РґР»СЏ ${it.peer}" }, { "РќРµ СѓРґР°Р»РѕСЃСЊ РёРјРїРѕСЂС‚РёСЂРѕРІР°С‚СЊ РєРѕРЅС„РёРіСѓСЂР°С†РёСЋ РІС‹Р±СЂР°РЅРЅРѕРіРѕ СЂРµР¶РёРјР°" })
+                                .fold({ "${it.label} сохранена для ${it.peer}" }, { "Не удалось импортировать конфигурацию" })
                         }
                         linked = bindings.hasBinding(profileId, peer)
                         input = ""
                         saving = false
                     }
                 },
-            ) { Text("РЎРѕС…СЂР°РЅРёС‚СЊ") }
+            ) { Text("Сохранить") }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Р—Р°РєСЂС‹С‚СЊ") } },
-    )
-}
-
-@Composable
-private fun TrafficRates() {
-    val samples by TunnelManager.trafficRates.collectAsStateWithLifecycle()
-    val (download, upload) = samples.lastOrNull() ?: (0L to 0L)
-    Text(
-        String.format(Locale.getDefault(), "в†“ %.2f   в†‘ %.2f РњР±РёС‚/СЃ", download * 0.000008, upload * 0.000008),
-        style = MaterialTheme.typography.bodyMedium,
+        dismissButton = { TextButton(onClick = onClose) { Text("Закрыть") } },
     )
 }
