@@ -12,6 +12,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
@@ -27,11 +28,6 @@ val AppFontFamily = FontFamily(
     Font(R.font.geologica_regular, FontWeight.Normal),
     Font(R.font.geologica_medium, FontWeight.Medium),
     Font(R.font.geologica_bold, FontWeight.Bold),
-)
-
-// Строгая антиква Cinzel (OFL) для логотипа CRIMSON и готического акцента
-val CinzelFontFamily = FontFamily(
-    Font(R.font.cinzel_bold, FontWeight.Bold),
 )
 
 val MRTTTypography = Typography(
@@ -52,6 +48,23 @@ val MRTTTypography = Typography(
     labelSmall = TextStyle(fontFamily = AppFontFamily, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
 )
 
+data class CrimsonVisualConfig(
+    val glassStyle: String = "liquid",  // "liquid", "frosted", "flat"
+    val glowLevel: Int = 2,             // 0 = off, 1 = soft, 2 = bright, 3 = neon
+    val orbStyle: String = "lens",      // "lens", "rings", "neon"
+    val ambientParticles: Boolean = true,
+) {
+    val glowFactor: Float
+        get() = when (glowLevel) {
+            0 -> 0f
+            1 -> 0.55f
+            2 -> 1.0f
+            else -> 1.45f
+        }
+}
+
+val LocalCrimsonVisual = compositionLocalOf { CrimsonVisualConfig() }
+
 data class CrimsonThemeOption(
     val id: String,
     val title: String,
@@ -60,149 +73,157 @@ data class CrimsonThemeOption(
     val scheme: ColorScheme,
 )
 
-private val CrimsonGothicScheme = darkColorScheme(
-    primary = Color(0xFFB81122),
+private val CrimsonClassicScheme = darkColorScheme(
+    primary = Color(0xFFE50914),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF34080E),
-    onPrimaryContainer = Color(0xFFFFD9DC),
-    secondary = Color(0xFFE61E32),
+    primaryContainer = Color(0xFF3A090F),
+    onPrimaryContainer = Color(0xFFFFDAD8),
+    secondary = Color(0xFFFF2E43),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFF260B10),
-    onSecondaryContainer = Color(0xFFFFD9DC),
-    tertiary = Color(0xFFC9A67A),
-    onTertiary = Color(0xFF1E1308),
-    background = Color(0xFF060608),
-    onBackground = Color(0xFFF2F1F4),
-    surface = Color(0xFF0E0D11),
-    onSurface = Color(0xFFF2F1F4),
-    surfaceContainerLowest = Color(0xFF040406),
-    surfaceContainerLow = Color(0xFF0B0A0E),
-    surfaceContainer = Color(0xFF111015),
-    surfaceContainerHigh = Color(0xFF17151C),
-    surfaceContainerHighest = Color(0xFF1F1C24),
-    surfaceVariant = Color(0xFF171215),
-    onSurfaceVariant = Color(0xFF8F8C96),
-    outline = Color(0xFF5D272E),
-    outlineVariant = Color(0xFF281418),
+    secondaryContainer = Color(0xFF280C11),
+    onSecondaryContainer = Color(0xFFFFDAD8),
+    tertiary = Color(0xFFFFB74D),
+    onTertiary = Color(0xFF241400),
+    background = Color(0xFF070507),
+    onBackground = Color(0xFFF6F5F8),
+    surface = Color(0xFF110D10),
+    onSurface = Color(0xFFF6F5F8),
+    surfaceContainerLowest = Color(0xFF050406),
+    surfaceContainerLow = Color(0xFF0C090C),
+    surfaceContainer = Color(0xFF130F12),
+    surfaceContainerHigh = Color(0xFF1A1418),
+    surfaceContainerHighest = Color(0xFF231B20),
+    surfaceVariant = Color(0xFF1B1317),
+    onSurfaceVariant = Color(0xFF9A95A0),
+    outline = Color(0xFF6E2A33),
+    outlineVariant = Color(0xFF30181D),
     error = Color(0xFFFF5252),
     onError = Color.White,
     surfaceTint = Color.Transparent,
 )
 
 private val AmoledScheme = darkColorScheme(
-    primary = Color(0xFFD91426),
+    primary = Color(0xFFE50914),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF2A070B),
-    onPrimaryContainer = Color(0xFFFFD9DC),
-    secondary = Color(0xFFFF2B3E),
+    primaryContainer = Color(0xFF2C060A),
+    onPrimaryContainer = Color(0xFFFFDAD8),
+    secondary = Color(0xFFFF3347),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFF1E080B),
-    onSecondaryContainer = Color(0xFFFFD9DC),
+    secondaryContainer = Color(0xFF1D070B),
+    onSecondaryContainer = Color(0xFFFFDAD8),
+    tertiary = Color(0xFFFFB74D),
+    onTertiary = Color(0xFF241400),
     background = Color(0xFF000000),
     onBackground = Color(0xFFF5F5F7),
-    surface = Color(0xFF070709),
+    surface = Color(0xFF08080A),
     onSurface = Color(0xFFF5F5F7),
     surfaceContainerLowest = Color(0xFF000000),
-    surfaceContainerLow = Color(0xFF050507),
-    surfaceContainer = Color(0xFF0B0B0E),
-    surfaceContainerHigh = Color(0xFF121216),
-    surfaceContainerHighest = Color(0xFF19191F),
-    surfaceVariant = Color(0xFF100C0E),
-    onSurfaceVariant = Color(0xFF8C8C96),
-    outline = Color(0xFF5A2228),
-    outlineVariant = Color(0xFF221114),
+    surfaceContainerLow = Color(0xFF060608),
+    surfaceContainer = Color(0xFF0C0C0F),
+    surfaceContainerHigh = Color(0xFF131318),
+    surfaceContainerHighest = Color(0xFF1B1B22),
+    surfaceVariant = Color(0xFF110D0F),
+    onSurfaceVariant = Color(0xFF8E8E98),
+    outline = Color(0xFF5D232A),
+    outlineVariant = Color(0xFF241215),
     error = Color(0xFFFF5252),
     onError = Color.White,
     surfaceTint = Color.Transparent,
 )
 
-private val BordeauxScheme = darkColorScheme(
-    primary = Color(0xFF9E1432),
+private val NeonRubyScheme = darkColorScheme(
+    primary = Color(0xFFFF1744),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF330916),
-    onPrimaryContainer = Color(0xFFFFD9E2),
-    secondary = Color(0xFFD92B52),
+    primaryContainer = Color(0xFF3D0614),
+    onPrimaryContainer = Color(0xFFFFD8E1),
+    secondary = Color(0xFFFF4D73),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFF260A13),
-    onSecondaryContainer = Color(0xFFFFD9E2),
-    background = Color(0xFF090507),
-    onBackground = Color(0xFFF4EFF1),
-    surface = Color(0xFF120B0E),
-    onSurface = Color(0xFFF4EFF1),
+    secondaryContainer = Color(0xFF2B0813),
+    onSecondaryContainer = Color(0xFFFFD8E1),
+    tertiary = Color(0xFFFF80AB),
+    onTertiary = Color(0xFF2B0613),
+    background = Color(0xFF090508),
+    onBackground = Color(0xFFF7F2F5),
+    surface = Color(0xFF140B10),
+    onSurface = Color(0xFFF7F2F5),
     surfaceContainerLowest = Color(0xFF060305),
-    surfaceContainerLow = Color(0xFF0E080B),
-    surfaceContainer = Color(0xFF150D11),
-    surfaceContainerHigh = Color(0xFF1D1318),
-    surfaceContainerHighest = Color(0xFF261A20),
-    surfaceVariant = Color(0xFF1C1116),
-    onSurfaceVariant = Color(0xFF9A8B91),
-    outline = Color(0xFF612838),
-    outlineVariant = Color(0xFF2E141D),
-    error = Color(0xFFFF5A6E),
-    onError = Color.White,
-    surfaceTint = Color.Transparent,
-)
-
-private val ObsidianScheme = darkColorScheme(
-    primary = Color(0xFFC81D2B),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF2C1216),
-    onPrimaryContainer = Color(0xFFFFDADF),
-    secondary = Color(0xFFFF3B4A),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF201216),
-    onSecondaryContainer = Color(0xFFFFDADF),
-    background = Color(0xFF0B0C10),
-    onBackground = Color(0xFFECEEF2),
-    surface = Color(0xFF13151B),
-    onSurface = Color(0xFFECEEF2),
-    surfaceContainerLowest = Color(0xFF07080B),
-    surfaceContainerLow = Color(0xFF101217),
-    surfaceContainer = Color(0xFF161920),
-    surfaceContainerHigh = Color(0xFF1D2029),
-    surfaceContainerHighest = Color(0xFF252933),
-    surfaceVariant = Color(0xFF1B1D24),
-    onSurfaceVariant = Color(0xFF8E93A2),
-    outline = Color(0xFF4F343A),
-    outlineVariant = Color(0xFF262228),
+    surfaceContainerLow = Color(0xFF0F080C),
+    surfaceContainer = Color(0xFF160D12),
+    surfaceContainerHigh = Color(0xFF1F1219),
+    surfaceContainerHighest = Color(0xFF291822),
+    surfaceVariant = Color(0xFF1E1018),
+    onSurfaceVariant = Color(0xFFA18E98),
+    outline = Color(0xFF7A263D),
+    outlineVariant = Color(0xFF361421),
     error = Color(0xFFFF5252),
     onError = Color.White,
     surfaceTint = Color.Transparent,
 )
 
-private val EmberScheme = darkColorScheme(
-    primary = Color(0xFFD13415),
+private val VioletPulseScheme = darkColorScheme(
+    primary = Color(0xFF9333EA),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF38120A),
-    onPrimaryContainer = Color(0xFFFFDFD6),
-    secondary = Color(0xFFFF5722),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFF2A100A),
-    onSecondaryContainer = Color(0xFFFFDFD6),
-    background = Color(0xFF090706),
-    onBackground = Color(0xFFF4EFEA),
-    surface = Color(0xFF130F0D),
-    onSurface = Color(0xFFF4EFEA),
-    surfaceContainerLowest = Color(0xFF060403),
-    surfaceContainerLow = Color(0xFF0F0B0A),
-    surfaceContainer = Color(0xFF16110F),
-    surfaceContainerHigh = Color(0xFF1F1815),
-    surfaceContainerHighest = Color(0xFF28201C),
-    surfaceVariant = Color(0xFF1D1512),
-    onSurfaceVariant = Color(0xFF9C8F88),
-    outline = Color(0xFF663425),
-    outlineVariant = Color(0xFF301A13),
-    error = Color(0xFFFF5252),
+    primaryContainer = Color(0xFF2B0F47),
+    onPrimaryContainer = Color(0xFFEDD9FF),
+    secondary = Color(0xFFC084FC),
+    onSecondary = Color(0xFF1E0833),
+    secondaryContainer = Color(0xFF200C36),
+    onSecondaryContainer = Color(0xFFEDD9FF),
+    tertiary = Color(0xFFF472B6),
+    onTertiary = Color(0xFF2B081B),
+    background = Color(0xFF07050C),
+    onBackground = Color(0xFFF4F1FA),
+    surface = Color(0xFF100C18),
+    onSurface = Color(0xFFF4F1FA),
+    surfaceContainerLowest = Color(0xFF050309),
+    surfaceContainerLow = Color(0xFF0C0813),
+    surfaceContainer = Color(0xFF130E1D),
+    surfaceContainerHigh = Color(0xFF1B1429),
+    surfaceContainerHighest = Color(0xFF241C35),
+    surfaceVariant = Color(0xFF191326),
+    onSurfaceVariant = Color(0xFF9890AA),
+    outline = Color(0xFF56347A),
+    outlineVariant = Color(0xFF29193D),
+    error = Color(0xFFFF5C77),
+    onError = Color.White,
+    surfaceTint = Color.Transparent,
+)
+
+private val CyberCyanScheme = darkColorScheme(
+    primary = Color(0xFF00C2FF),
+    onPrimary = Color(0xFF001C26),
+    primaryContainer = Color(0xFF062C3B),
+    onPrimaryContainer = Color(0xFFD1F4FF),
+    secondary = Color(0xFF38BDF8),
+    onSecondary = Color(0xFF001C26),
+    secondaryContainer = Color(0xFF08222E),
+    onSecondaryContainer = Color(0xFFD1F4FF),
+    tertiary = Color(0xFF34D399),
+    onTertiary = Color(0xFF022418),
+    background = Color(0xFF04080C),
+    onBackground = Color(0xFFF0F7FA),
+    surface = Color(0xFF0B1118),
+    onSurface = Color(0xFFF0F7FA),
+    surfaceContainerLowest = Color(0xFF020508),
+    surfaceContainerLow = Color(0xFF080E14),
+    surfaceContainer = Color(0xFF0E161F),
+    surfaceContainerHigh = Color(0xFF15202B),
+    surfaceContainerHighest = Color(0xFF1C2A38),
+    surfaceVariant = Color(0xFF111C26),
+    onSurfaceVariant = Color(0xFF8AA0B0),
+    outline = Color(0xFF24576E),
+    outlineVariant = Color(0xFF142C38),
+    error = Color(0xFFFF5C77),
     onError = Color.White,
     surfaceTint = Color.Transparent,
 )
 
 val CrimsonThemes = listOf(
-    CrimsonThemeOption("gothic", "Crimson Gothic", Color(0xFFB81122), Color(0xFF060608), CrimsonGothicScheme),
-    CrimsonThemeOption("amoled", "AMOLED", Color(0xFFD91426), Color(0xFF000000), AmoledScheme),
-    CrimsonThemeOption("bordeaux", "Bordeaux", Color(0xFF9E1432), Color(0xFF090507), BordeauxScheme),
-    CrimsonThemeOption("obsidian", "Obsidian", Color(0xFFC81D2B), Color(0xFF0B0C10), ObsidianScheme),
-    CrimsonThemeOption("ember", "Ember", Color(0xFFD13415), Color(0xFF090706), EmberScheme),
+    CrimsonThemeOption("crimson", "CRIMSON", Color(0xFFE50914), Color(0xFF070507), CrimsonClassicScheme),
+    CrimsonThemeOption("amoled", "AMOLED", Color(0xFFE50914), Color(0xFF000000), AmoledScheme),
+    CrimsonThemeOption("ruby", "Neon Ruby", Color(0xFFFF1744), Color(0xFF090508), NeonRubyScheme),
+    CrimsonThemeOption("violet", "Violet Pulse", Color(0xFF9333EA), Color(0xFF07050C), VioletPulseScheme),
+    CrimsonThemeOption("cyan", "Cyber Cyan", Color(0xFF00C2FF), Color(0xFF04080C), CyberCyanScheme),
 )
 
 object MRTTColors {
@@ -214,12 +235,13 @@ object MRTTColors {
     val terminalGreen = Color(0xFF4CAF50)
     val terminalBlue = Color(0xFF42A5F5)
     val terminalRed = Color(0xFFFF4D5A)
-    val terminalCounter = Color(0xFFB81122)
+    val terminalCounter = Color(0xFFE50914)
 }
 
 @Composable
 fun CrimsonTheme(
-    themeId: String = "gothic",
+    themeId: String = "crimson",
+    visualConfig: CrimsonVisualConfig = CrimsonVisualConfig(),
     content: @Composable () -> Unit,
 ) {
     val option = CrimsonThemes.firstOrNull { it.id == themeId } ?: CrimsonThemes.first()
@@ -252,7 +274,10 @@ fun CrimsonTheme(
             extraLarge = RoundedCornerShape(28.dp),
         ),
         content = {
-            CompositionLocalProvider(LocalContentColor provides colorScheme.onBackground) {
+            CompositionLocalProvider(
+                LocalContentColor provides colorScheme.onBackground,
+                LocalCrimsonVisual provides visualConfig,
+            ) {
                 content()
             }
         },
@@ -263,6 +288,6 @@ fun CrimsonTheme(
 fun MRTTTheme(
     themeMode: String = "dark",
     dynamicColor: Boolean = false,
-    themePalette: String = "gothic",
+    themePalette: String = "crimson",
     content: @Composable () -> Unit,
 ) = CrimsonTheme(themeId = themePalette, content = content)

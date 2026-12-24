@@ -397,6 +397,10 @@ internal fun CrimsonSettingsScreen(
 
     val updateState by CrimsonUpdater.state.collectAsStateWithLifecycle()
     val themeId by CrimsonPrefs.themeId.collectAsStateWithLifecycle()
+    val glassStyle by CrimsonPrefs.glassStyle.collectAsStateWithLifecycle()
+    val glowLevel by CrimsonPrefs.glowLevel.collectAsStateWithLifecycle()
+    val orbStyle by CrimsonPrefs.orbStyle.collectAsStateWithLifecycle()
+    val ambientParticles by CrimsonPrefs.ambientParticles.collectAsStateWithLifecycle()
     val compactHome by CrimsonPrefs.compactHome.collectAsStateWithLifecycle()
     val reducedMotion by CrimsonPrefs.reducedMotion.collectAsStateWithLifecycle()
     val haptics by CrimsonPrefs.hapticsEnabled.collectAsStateWithLifecycle()
@@ -532,8 +536,8 @@ internal fun CrimsonSettingsScreen(
         // 3. Оформление и персонализация (5 тёмных тем, включая AMOLED #000000)
         CollapsibleCard(
             icon = Icons.Filled.Palette,
-            title = "Темы и интерфейс",
-            subtitle = "Crimson Gothic, AMOLED #000000, Bordeaux, Obsidian, Ember",
+            title = "Темы, свечение и жидкое стекло",
+            subtitle = "Liquid Glass, яркость свечения, стиль кнопки, 5 палитр",
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 CrimsonThemes.forEach { t ->
@@ -566,6 +570,32 @@ internal fun CrimsonSettingsScreen(
                 }
             }
 
+            HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
+            Text("Стиль поверхностей", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModeChip("Жидкое стекло", glassStyle == "liquid", Modifier.weight(1f)) { CrimsonPrefs.setGlassStyle(context, "liquid") }
+                ModeChip("Матовое", glassStyle == "frosted", Modifier.weight(1f)) { CrimsonPrefs.setGlassStyle(context, "frosted") }
+                ModeChip("Плоский", glassStyle == "flat", Modifier.weight(1f)) { CrimsonPrefs.setGlassStyle(context, "flat") }
+            }
+
+            Text("Интенсивность свечения (Glow)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                ModeChip("Выкл", glowLevel == 0, Modifier.weight(1f)) { CrimsonPrefs.setGlowLevel(context, 0) }
+                ModeChip("Мягкое", glowLevel == 1, Modifier.weight(1f)) { CrimsonPrefs.setGlowLevel(context, 1) }
+                ModeChip("Яркое", glowLevel == 2, Modifier.weight(1f)) { CrimsonPrefs.setGlowLevel(context, 2) }
+                ModeChip("Неон", glowLevel == 3, Modifier.weight(1f)) { CrimsonPrefs.setGlowLevel(context, 3) }
+            }
+
+            Text("Стиль кнопки подключения", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModeChip("Линза", orbStyle == "lens", Modifier.weight(1f)) { CrimsonPrefs.setOrbStyle(context, "lens") }
+                ModeChip("Кольца", orbStyle == "rings", Modifier.weight(1f)) { CrimsonPrefs.setOrbStyle(context, "rings") }
+                ModeChip("Неон", orbStyle == "neon", Modifier.weight(1f)) { CrimsonPrefs.setOrbStyle(context, "neon") }
+            }
+
+            SettingSwitch("Атмосферные частицы на фоне", "Лёгкий звёздный фон (0 FPS, без расхода батареи)", ambientParticles) {
+                CrimsonPrefs.setAmbientParticles(context, it)
+            }
             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
             SettingSwitch("Компактный главный экран", "Скрывает график скорости для максимальной лаконичности", compactHome) {
                 CrimsonPrefs.setCompactHome(context, it)

@@ -50,9 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Gothic-refined CRIMSON Power Core:
- * - 0 FPS / 0% GPU when idle OR steadily connected.
- * - Tap = connect / disconnect; Long press = quick reconnect.
+ * Liquid Glass Power Button (3 customizable styles: "lens", "rings", "neon"):
+ * - 0 FPS / 0% GPU both when idle AND when steadily connected!
+ * - Lightweight rotating arc ONLY while connecting (disabled if reducedMotion = true).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -66,29 +66,23 @@ internal fun ConnectionOrb(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val visual = LocalCrimsonVisual.current
+    val glow = visual.glowFactor
+    val orbStyle = visual.orbStyle
+
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && !reducedMotion) 0.94f else 1f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 1400f),
+        targetValue = if (pressed && !reducedMotion) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 1400f),
         label = "core_press",
-    )
-
-    val ringColor by animateColorAsState(
-        targetValue = when {
-            connected -> colors.primary
-            busy -> colors.secondary
-            else -> colors.outlineVariant
-        },
-        animationSpec = tween(240),
-        label = "core_ring",
     )
 
     val glyphColor by animateColorAsState(
         targetValue = when {
             connected -> Color.White
             busy -> colors.secondary
-            else -> Color(0xFFD2D0D8)
+            else -> Color(0xFFE6E4EA)
         },
         animationSpec = tween(220),
         label = "core_glyph",
@@ -100,7 +94,7 @@ internal fun ConnectionOrb(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1250, easing = LinearEasing),
+                animation = tween(durationMillis = 1200, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart,
             ),
             label = "spin_deg",
@@ -128,101 +122,163 @@ internal fun ConnectionOrb(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val cx = size.width / 2f
             val cy = size.height / 2f
-            val outerR = size.minDimension * 0.40f
+            val r = size.minDimension * 0.41f
 
-            if (connected || busy) {
-                val glowAlpha = if (connected) 0.36f else 0.24f
+            // 1. Мягкое внешнее свечение (зависит от ползунка Glow)
+            if (glow > 0.01f) {
+                val baseGlow = when {
+                    connected -> 0.42f * glow
+                    busy -> 0.28f * glow
+                    else -> 0.14f * glow
+                }.coerceAtMost(0.75f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            colors.primary.copy(alpha = glowAlpha),
-                            colors.primary.copy(alpha = glowAlpha * 0.26f),
+                            colors.primary.copy(alpha = baseGlow),
+                            colors.primary.copy(alpha = baseGlow * 0.32f),
                             Color.Transparent,
                         ),
                         center = Offset(cx, cy),
-                        radius = outerR * 1.48f,
+                        radius = r * 1.56f,
                     ),
-                    radius = outerR * 1.48f,
+                    radius = r * 1.56f,
                     center = Offset(cx, cy),
                 )
             }
 
-            // Subtle gothic outer filigree ring
-            drawCircle(
-                color = if (connected) colors.primary.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.045f),
-                radius = outerR * 1.07f,
-                center = Offset(cx, cy),
-                style = Stroke(width = 0.8.dp.toPx()),
-            )
+            when (orbStyle) {
+                "neon" -> {
+                    // Неоновый контур
+                    drawCircle(color = Color(0xFF0B080B).copy(alpha = 0.85f), radius = r, center = Offset(cx, cy))
+                    if (connected || glow > 0.5f) {
+                        drawCircle(
+                            color = colors.primary.copy(alpha = (if (connected) 0.35f else 0.14f) * glow),
+                            radius = r,
+                            center = Offset(cx, cy),
+                            style = Stroke(width = 8.dp.toPx()),
+                        )
+                    }
+                    drawCircle(
+                        brush = Brush.sweepGradient(
+                            listOf(colors.primary, colors.secondary, Color.White.copy(alpha = 0.7f), colors.primary),
+                            center = Offset(cx, cy),
+                        ),
+                        radius = r,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = if (connected) 2.6.dp.toPx() else 1.8.dp.toPx()),
+                    )
+                }
+                "rings" -> {
+                    // Двойное кольцо
+                    drawCircle(
+                        color = if (connected) colors.primary.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.08f),
+                        radius = r * 1.07f,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 1.dp.toPx()),
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = if (connected) {
+                                listOf(colors.primary.copy(alpha = 0.45f), Color(0xFF19090D), Color(0xFF0C090C))
+                            } else {
+                                listOf(Color(0xFF21181C), Color(0xFF120E11), Color(0xFF0B090C))
+                            },
+                            center = Offset(cx, cy - r * 0.25f),
+                            radius = r * 1.3f,
+                        ),
+                        radius = r,
+                        center = Offset(cx, cy),
+                    )
+                    drawCircle(
+                        brush = Brush.verticalGradient(
+                            listOf(
+                                if (connected) colors.secondary else Color.White.copy(alpha = 0.32f),
+                                colors.primary.copy(alpha = if (connected) 0.75f else 0.25f),
+                            ),
+                            startY = cy - r,
+                            endY = cy + r,
+                        ),
+                        radius = r,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = if (connected) 2.2.dp.toPx() else 1.4.dp.toPx()),
+                    )
+                }
+                else -> {
+                    // "lens" (по умолчанию): Оптическая стеклянная линза Liquid Glass
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = if (connected) {
+                                listOf(
+                                    colors.primary.copy(alpha = 0.42f),
+                                    colors.primaryContainer.copy(alpha = 0.80f),
+                                    Color(0xFF120A0E).copy(alpha = 0.92f),
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xFF2B181E).copy(alpha = 0.55f),
+                                    Color(0xFF180F14).copy(alpha = 0.78f),
+                                    Color(0xFF0E0A0D).copy(alpha = 0.90f),
+                                )
+                            },
+                            center = Offset(cx, cy + r * 0.15f),
+                            radius = r * 1.18f,
+                        ),
+                        radius = r,
+                        center = Offset(cx, cy),
+                    )
+                    // Верхний стеклянный блик линзы
+                    val circleClip = Path().apply {
+                        addOval(Rect(cx - r, cy - r, cx + r, cy + r))
+                    }
+                    clipPath(circleClip) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.20f), Color.Transparent),
+                                center = Offset(cx - r * 0.18f, cy - r * 0.72f),
+                                radius = r * 0.95f,
+                            ),
+                            radius = r * 0.95f,
+                            center = Offset(cx - r * 0.18f, cy - r * 0.72f),
+                        )
+                    }
+                    // Стеклянный кант с ярким верхним отблеском
+                    drawCircle(
+                        brush = Brush.verticalGradient(
+                            colors = if (connected) {
+                                listOf(Color.White.copy(alpha = 0.62f), colors.secondary.copy(alpha = 0.85f), colors.primary.copy(alpha = 0.40f))
+                            } else {
+                                listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f), colors.primary.copy(alpha = 0.22f))
+                            },
+                            startY = cy - r,
+                            endY = cy + r,
+                        ),
+                        radius = r,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = if (connected) 2.dp.toPx() else 1.5.dp.toPx()),
+                    )
+                }
+            }
 
-            // Recessed carbon body
-            drawCircle(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFF171216), Color(0xFF0A080B)),
-                    startY = cy - outerR,
-                    endY = cy + outerR,
-                ),
-                radius = outerR,
-                center = Offset(cx, cy),
-            )
-
-            // Precision crimson bezel
-            drawCircle(
-                brush = Brush.verticalGradient(
-                    colors = if (connected) {
-                        listOf(colors.secondary, colors.primary.copy(alpha = 0.55f))
-                    } else {
-                        listOf(ringColor.copy(alpha = 0.95f), ringColor.copy(alpha = 0.25f))
-                    },
-                    startY = cy - outerR,
-                    endY = cy + outerR,
-                ),
-                radius = outerR,
-                center = Offset(cx, cy),
-                style = Stroke(width = if (connected) 2.2.dp.toPx() else 1.4.dp.toPx()),
-            )
-
-            val innerR = outerR * 0.83f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (connected) {
-                        listOf(colors.primaryContainer.copy(alpha = 0.95f), Color(0xFF16070A), Color(0xFF0B080A))
-                    } else {
-                        listOf(Color(0xFF1B1519), Color(0xFF100D10), Color(0xFF080709))
-                    },
-                    center = Offset(cx, cy - innerR * 0.22f),
-                    radius = innerR * 1.35f,
-                ),
-                radius = innerR,
-                center = Offset(cx, cy),
-            )
-
-            drawCircle(
-                color = if (connected) colors.primary.copy(alpha = 0.42f) else Color.White.copy(alpha = 0.055f),
-                radius = innerR,
-                center = Offset(cx, cy),
-                style = Stroke(width = 0.9.dp.toPx()),
-            )
-
+            // Вращающаяся дуга ТОЛЬКО во время подключения
             if (busy && !reducedMotion) {
-                val arcR = outerR * 1.07f
+                val arcR = r * 1.08f
                 drawArc(
                     brush = Brush.sweepGradient(
                         colors = listOf(Color.Transparent, colors.secondary, colors.primary, Color.Transparent),
                         center = Offset(cx, cy),
                     ),
                     startAngle = spinAngle,
-                    sweepAngle = 210f,
+                    sweepAngle = 215f,
                     useCenter = false,
                     topLeft = Offset(cx - arcR, cy - arcR),
                     size = Size(arcR * 2f, arcR * 2f),
-                    style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round),
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
                 )
             }
 
-            // Power glyph
-            val gR = outerR * 0.30f
-            val strokeW = (outerR * 0.06f).coerceAtLeast(2.8.dp.toPx())
+            // Чистый знак питания в центре
+            val gR = r * 0.30f
+            val strokeW = (r * 0.068f).coerceAtLeast(3.2.dp.toPx())
             drawArc(
                 color = glyphColor,
                 startAngle = -52f,
@@ -234,7 +290,7 @@ internal fun ConnectionOrb(
             )
             drawLine(
                 color = if (connected) colors.secondary else glyphColor,
-                start = Offset(cx, cy - gR * 1.28f),
+                start = Offset(cx, cy - gR * 1.26f),
                 end = Offset(cx, cy - gR * 0.14f),
                 strokeWidth = strokeW,
                 cap = StrokeCap.Round,
@@ -275,14 +331,12 @@ internal fun SpeedSparkline(
 
         drawPath(
             path = fillPath,
-            brush = Brush.verticalGradient(
-                listOf(primary.copy(alpha = 0.24f), Color.Transparent)
-            ),
+            brush = Brush.verticalGradient(listOf(primary.copy(alpha = 0.28f), Color.Transparent)),
         )
         drawPath(
             path = linePath,
-            brush = Brush.horizontalGradient(listOf(primary.copy(alpha = 0.6f), secondary)),
-            style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            brush = Brush.horizontalGradient(listOf(primary.copy(alpha = 0.7f), secondary)),
+            style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
     }
 }
@@ -303,8 +357,8 @@ internal fun CrimsonShieldLogo(size: Dp = 32.dp) {
             lineTo(w * 0.12f, h * 0.22f)
             close()
         }
-        drawPath(shield, color = Color(0xFF140E11))
-        drawPath(shield, color = primary, style = Stroke(width = w * 0.072f, join = StrokeJoin.Round))
+        drawPath(shield, color = Color(0xFF171014))
+        drawPath(shield, color = primary, style = Stroke(width = w * 0.075f, join = StrokeJoin.Round))
         val diamond = Path().apply {
             moveTo(w * 0.50f, h * 0.29f)
             lineTo(w * 0.67f, h * 0.50f)
@@ -316,7 +370,6 @@ internal fun CrimsonShieldLogo(size: Dp = 32.dp) {
     }
 }
 
-/** Масштабируемый значок флага для любых будущих локаций */
 @Composable
 internal fun CountryFlagBadge(countryCode: String, size: Dp = 28.dp) {
     val cc = countryCode.uppercase()
@@ -355,11 +408,10 @@ internal fun CountryFlagBadge(countryCode: String, size: Dp = 28.dp) {
                     }
                 }
             }
-            drawCircle(Color.White.copy(alpha = 0.16f), radius = this.size.minDimension / 2f, style = Stroke(1.dp.toPx()))
+            drawCircle(Color.White.copy(alpha = 0.18f), radius = this.size.minDimension / 2f, style = Stroke(1.dp.toPx()))
         }
         return
     }
-    // Универсальный готический монограмм-бейдж для любой другой страны
     Box(
         modifier = Modifier
             .size(size)
@@ -392,6 +444,6 @@ internal fun FinlandFlagBadge(size: Dp = 28.dp) {
             drawRect(finBlue, Offset(0f, (this.size.height - crossH) / 2f), Size(this.size.width, crossH))
             drawRect(finBlue, Offset(this.size.width * 0.28f, 0f), Size(crossW, this.size.height))
         }
-        drawCircle(Color.White.copy(alpha = 0.18f), radius = r, style = Stroke(1.dp.toPx()))
+        drawCircle(Color.White.copy(alpha = 0.20f), radius = r, style = Stroke(1.dp.toPx()))
     }
 }

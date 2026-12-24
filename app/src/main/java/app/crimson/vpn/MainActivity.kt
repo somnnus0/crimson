@@ -222,7 +222,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settingsStore = remember { CrimsonApplication.sharedSettings(this) }
             val themeId by CrimsonPrefs.themeId.collectAsStateWithLifecycle()
-            CrimsonTheme(themeId = themeId) {
+            val glassStyle by CrimsonPrefs.glassStyle.collectAsStateWithLifecycle()
+            val glowLevel by CrimsonPrefs.glowLevel.collectAsStateWithLifecycle()
+            val orbStyle by CrimsonPrefs.orbStyle.collectAsStateWithLifecycle()
+            val ambientParticles by CrimsonPrefs.ambientParticles.collectAsStateWithLifecycle()
+            val visual = remember(glassStyle, glowLevel, orbStyle, ambientParticles) {
+                CrimsonVisualConfig(glassStyle, glowLevel, orbStyle, ambientParticles)
+            }
+            CrimsonTheme(themeId = themeId, visualConfig = visual) {
                 MainScreen(settingsStore = settingsStore)
             }
         }
@@ -503,10 +510,10 @@ fun MainScreen(settingsStore: SettingsStore) {
                             ) {
                                 Text(
                                     text = "CRIMSON",
-                                    fontFamily = CinzelFontFamily,
+                                    fontFamily = AppFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 21.sp,
-                                    letterSpacing = 2.6.sp,
+                                    letterSpacing = 1.4.sp,
                                     color = MaterialTheme.colorScheme.onBackground,
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -623,10 +630,10 @@ private fun CrimsonDrawerSheet(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = "CRIMSON",
-                        fontFamily = CinzelFontFamily,
+                        fontFamily = AppFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
-                        letterSpacing = 2.2.sp,
+                        letterSpacing = 1.2.sp,
                     )
                     Text("Личный VPN · $version", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 }
@@ -747,30 +754,53 @@ private fun openExternalUrl(context: Context, url: String) {
 @Composable
 private fun AppBackdrop(modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    val visual = LocalCrimsonVisual.current
     val background = scheme.background
     val primary = scheme.primary
+    val secondary = scheme.secondary
+    val glow = visual.glowFactor
+    val particles = visual.ambientParticles
     val isAmoled = background == Color.Black
+
     Box(
         modifier
             .background(background)
             .drawWithCache {
-                val shades = if (size.width > 0f && !isAmoled) {
+                val w = size.width
+                val h = size.height
+                val shades = if (w > 0f && glow > 0.01f && !isAmoled) {
                     listOf(
                         Brush.radialGradient(
-                            listOf(primary.copy(alpha = 0.13f), Color.Transparent),
-                            androidx.compose.ui.geometry.Offset(size.width * 0.50f, size.height * 0.22f),
-                            size.width * 0.85f,
+                            listOf(primary.copy(alpha = (0.20f * glow).coerceAtMost(0.36f)), Color.Transparent),
+                            androidx.compose.ui.geometry.Offset(w * 0.50f, h * 0.34f),
+                            w * 0.92f,
                         ),
                         Brush.radialGradient(
-                            listOf(primary.copy(alpha = 0.05f), Color.Transparent),
-                            androidx.compose.ui.geometry.Offset(size.width * 0.85f, size.height * 0.88f),
-                            size.width * 0.72f,
+                            listOf(secondary.copy(alpha = (0.09f * glow).coerceAtMost(0.18f)), Color.Transparent),
+                            androidx.compose.ui.geometry.Offset(w * 0.85f, h * 0.86f),
+                            w * 0.78f,
                         ),
                     )
                 } else {
                     emptyList()
                 }
-                onDrawBehind { shades.forEach { drawRect(it) } }
+                // Deterministic 0-FPS micro-starfield computed ONCE in drawWithCache
+                val dots = if (particles && w > 0f && !isAmoled) {
+                    List(22) { i ->
+                        val fx = ((i * 73 + 19) % 100) / 100f
+                        val fy = ((i * 41 + 11) % 72) / 100f
+                        val rad = if (i % 4 == 0) 2.2f else 1.3f
+                        val alpha = if (i % 3 == 0) 0.22f else 0.11f
+                        Triple(androidx.compose.ui.geometry.Offset(w * fx, h * fy), rad, alpha)
+                    }
+                } else emptyList()
+
+                onDrawBehind {
+                    shades.forEach { drawRect(it) }
+                    dots.forEach { (pt, r, a) ->
+                        drawCircle(Color.White.copy(alpha = a), radius = r, center = pt)
+                    }
+                }
             }
     )
 }

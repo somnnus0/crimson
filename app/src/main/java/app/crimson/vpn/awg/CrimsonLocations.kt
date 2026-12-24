@@ -365,7 +365,7 @@ object CrimsonPrefs {
     @Volatile
     private var loaded = false
 
-    private val _themeId = MutableStateFlow("gothic")
+    private val _themeId = MutableStateFlow("crimson")
     val themeId: StateFlow<String> = _themeId.asStateFlow()
 
     private val _compactHome = MutableStateFlow(false)
@@ -395,12 +395,24 @@ object CrimsonPrefs {
     private val _showSpeedInNotif = MutableStateFlow(false)
     val showSpeedInNotif: StateFlow<Boolean> = _showSpeedInNotif.asStateFlow()
 
+    private val _glassStyle = MutableStateFlow("liquid")
+    val glassStyle: StateFlow<String> = _glassStyle.asStateFlow()
+
+    private val _glowLevel = MutableStateFlow(2)
+    val glowLevel: StateFlow<Int> = _glowLevel.asStateFlow()
+
+    private val _orbStyle = MutableStateFlow("lens")
+    val orbStyle: StateFlow<String> = _orbStyle.asStateFlow()
+
+    private val _ambientParticles = MutableStateFlow(true)
+    val ambientParticles: StateFlow<Boolean> = _ambientParticles.asStateFlow()
+
     fun ensureLoaded(context: Context) {
         if (loaded) return
         synchronized(this) {
             if (loaded) return
             val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            _themeId.value = p.getString("theme_id", "gothic") ?: "gothic"
+            _themeId.value = p.getString("theme_id", "crimson") ?: "crimson"
             _compactHome.value = p.getBoolean("compact_home", false)
             _reducedMotion.value = p.getBoolean("reduced_motion", false)
             _hapticsEnabled.value = p.getBoolean("haptics", true)
@@ -410,6 +422,10 @@ object CrimsonPrefs {
             _autoConnectOnLaunch.value = p.getBoolean("auto_launch", false)
             _autoReconnectOnDrop.value = p.getBoolean("auto_reconnect", true)
             _showSpeedInNotif.value = p.getBoolean("notif_speed", false)
+            _glassStyle.value = p.getString("glass_style", "liquid") ?: "liquid"
+            _glowLevel.value = p.getInt("glow_level", 2).coerceIn(0, 3)
+            _orbStyle.value = p.getString("orb_style", "lens") ?: "lens"
+            _ambientParticles.value = p.getBoolean("ambient_particles", true)
             loaded = true
         }
     }
@@ -447,6 +463,18 @@ object CrimsonPrefs {
     }
     fun setShowSpeedInNotif(context: Context, v: Boolean) {
         _showSpeedInNotif.value = v; edit(context) { putBoolean("notif_speed", v) }
+    }
+    fun setGlassStyle(context: Context, v: String) {
+        _glassStyle.value = v; edit(context) { putString("glass_style", v) }
+    }
+    fun setGlowLevel(context: Context, v: Int) {
+        val c = v.coerceIn(0, 3); _glowLevel.value = c; edit(context) { putInt("glow_level", c) }
+    }
+    fun setOrbStyle(context: Context, v: String) {
+        _orbStyle.value = v; edit(context) { putString("orb_style", v) }
+    }
+    fun setAmbientParticles(context: Context, v: Boolean) {
+        _ambientParticles.value = v; edit(context) { putBoolean("ambient_particles", v) }
     }
 
     fun lastSeenChangelogVersion(context: Context): Int =
