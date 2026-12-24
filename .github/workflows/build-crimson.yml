@@ -31,14 +31,18 @@ jobs:
           cache: false
 
       - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android NDK 27 & Platform 35
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
-          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "$GITHUB_ENV"
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          echo "SDK=$SDK"
+          ls -la "$SDK/ndk" 2>/dev/null || true
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          NDK_PATH="$SDK/ndk/27.2.12479018"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_PATH" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_PATH" >> "$GITHUB_ENV"
 
       - name: Configure Release Signing
         env:
@@ -55,7 +59,6 @@ jobs:
           KEY_PASSWORD=${KEYSTORE_PASS}
           PROPS
           else
-            echo "Fallback: generating ephemeral release keystore"
             keytool -genkeypair -v -keystore release.p12 -storetype PKCS12 -alias crimson \
               -keyalg RSA -keysize 4096 -validity 10000 \
               -storepass crimsonbuildpass -keypass crimsonbuildpass \
