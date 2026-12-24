@@ -1,0 +1,103 @@
+name: Build CRIMSON APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout CRIMSON
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Setup Go 1.26
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+
+      - name: Setup Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK 27 & Platform 35
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${ANDROID_HOME}" >> "$GITHUB_ENV"
+
+      - name: Configure Release Signing
+        env:
+          KEYSTORE_B64: ${{ secrets.CRIMSON_KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.CRIMSON_KEYSTORE_PASS }}
+        run: |
+          if [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASS" ]]; then
+            echo "$KEYSTORE_B64" | base64 -d > release.p12
+            cat << PROPS > local.properties
+          sdk.dir=${ANDROID_HOME}
+          KEYSTORE_FILE=${GITHUB_WORKSPACE}/release.p12
+          KEYSTORE_PASSWORD=${KEYSTORE_PASS}
+          KEY_ALIAS=crimson
+          KEY_PASSWORD=${KEYSTORE_PASS}
+          PROPS
+          else
+            echo "Fallback: generating ephemeral release keystore"
+            keytool -genkeypair -v -keystore release.p12 -storetype PKCS12 -alias crimson \
+              -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass crimsonbuildpass -keypass crimsonbuildpass \
+              -dname "CN=CRIMSON VPN, O=CRIMSON, C=FI"
+            cat << PROPS > local.properties
+          sdk.dir=${ANDROID_HOME}
+          KEYSTORE_FILE=${GITHUB_WORKSPACE}/release.p12
+          KEYSTORE_PASSWORD=crimsonbuildpass
+          KEY_ALIAS=crimson
+          KEY_PASSWORD=crimsonbuildpass
+          PROPS
+          fi
+
+      - name: Build Signed CRIMSON APK (arm64-v8a)
+        run: |
+          chmod +x gradlew scripts/*.sh
+          ./gradlew :app:assembleRelease -PtargetAbis=arm64-v8a --no-daemon --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          APK_PATH="$(find app/build/outputs/apk/release -name '*.apk' | head -n1)"
+          echo "Found APK: $APK_PATH"
+          test -n "$APK_PATH"
+          cp "$APK_PATH" dist/CRIMSON-v1.0.0-arm64-v8a.apk
+          ls -lh dist/CRIMSON-v1.0.0-arm64-v8a.apk
+          sha256sum dist/CRIMSON-v1.0.0-arm64-v8a.apk | tee dist/SHA256SUMS.txt
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CRIMSON-v1.0.0-arm64-v8a
+          path: dist/
+
+      - name: Publish GitHub Release v1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: CRIMSON v1.0.0
+          body: |
+            **CRIMSON v1.0.0** — единое чёрно-красное VPN-приложение (AmneziaWG + Обход БС).
+          files: |
+            dist/CRIMSON-v1.0.0-arm64-v8a.apk
+            dist/SHA256SUMS.txt
+          make_latest: true

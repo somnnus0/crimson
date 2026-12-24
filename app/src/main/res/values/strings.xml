@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CRIMSON</string>
+    <string name="tunnel_name">CRIMSON Туннель</string>
+    <string name="shortcut_start_short">Подключить</string>
+    <string name="shortcut_start_long">Подключить CRIMSON</string>
+    <string name="shortcut_stop_short">Отключить</string>
+    <string name="shortcut_stop_long">Отключить CRIMSON</string>
+</resources>
