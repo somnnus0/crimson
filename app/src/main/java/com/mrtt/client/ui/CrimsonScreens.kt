@@ -347,8 +347,7 @@ private suspend fun applyRussianBanksPreset(context: android.content.Context, st
         .toMutableSet()
     val before = current.size
     current.addAll(installedPreset)
-    store.saveIsWhitelist(false)
-    store.saveExcludedApps(current.joinToString(","))
+    store.saveExceptionsMode(current.joinToString(","), false)
     return current.size - before
 }
 
