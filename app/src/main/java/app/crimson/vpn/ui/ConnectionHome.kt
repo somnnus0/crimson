@@ -4,7 +4,23 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -281,12 +297,16 @@ internal fun ConnectionHome(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val dotColor = when {
-                    running -> Color(0xFF4CAF50)
-                    busy -> Color(0xFFFFB74D)
-                    else -> Color(0xFFFFD54F)
-                }
-                Box(Modifier.size(9.dp).background(dotColor, CircleShape))
+                val dotColor by animateColorAsState(
+                    targetValue = when {
+                        running -> Color(0xFF4CAF50)
+                        busy -> Color(0xFFFFB74D)
+                        else -> Color(0xFF9E9EA8)
+                    },
+                    animationSpec = tween(300),
+                    label = "status_dot",
+                )
+                Box(Modifier.size(8.dp).background(dotColor, CircleShape))
                 Text(
                     text = when {
                         autoHint.isNotBlank() -> autoHint
@@ -327,93 +347,73 @@ internal fun ConnectionHome(
                 onClick = ::onOrbTap,
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
 
-            // Метрики (когда подключено) или лаконичная подпись (когда отключено)
-            if (running) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MetricTile(Icons.Filled.ArrowDownward, formatRate(downBps), "Загрузка", colors.secondary)
-                    MetricTile(Icons.Filled.ArrowUpward, formatRate(upBps), "Отдача", colors.tertiary)
-                    MetricTile(
-                        Icons.Filled.Timer,
-                        if (livePingMs > 0) "$livePingMs мс" else "—",
-                        "Пинг",
-                        when {
-                            livePingMs in 1..60 -> Color(0xFF66BB6A)
-                            livePingMs in 61..140 -> Color(0xFFFFB74D)
-                            livePingMs > 140 -> colors.error
-                            else -> colors.onSurfaceVariant
-                        },
-                    )
-                }
-                if (!compactHome && speedHistory.size >= 2) {
-                    Spacer(Modifier.height(8.dp))
-                    SpeedSparkline(
-                        samples = speedHistory,
-                        modifier = Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 8.dp),
-                    )
-                }
-            } else {
-                Text(
-                    text = if (busy) "Установка защищённого соединения…" else "Нажмите для подключения",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                )
-                if (awgError.isNotBlank()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(awgError, style = MaterialTheme.typography.labelSmall, color = colors.error, maxLines = 2)
-                }
-            }
-
-            Spacer(Modifier.height(10.dp))
-
-            // ═══ Компактная стеклянная мини-кнопка ↻ справа (реконнект / тест IP) ═══
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                val pillShape = RoundedCornerShape(16.dp)
-                Surface(
-                    onClick = {
-                        if (running) {
-                            if (haptics) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                            scope.launch {
-                                CrimsonController.measureRealPing()
-                                CrimsonController.runFullDiagnostics()
-                            }
-                            Toast.makeText(context, "Обновляем пинг и IP…", Toast.LENGTH_SHORT).show()
-                        } else if (!diagBusy) {
-                            scope.launch {
-                                CrimsonController.runFullDiagnostics()
-                                openDiagnostics()
-                            }
-                        }
-                    },
-                    modifier = Modifier.mrttGlass(pillShape),
-                    shape = pillShape,
-                    color = Color.Transparent,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+            // ═══ Плавная смена метрик (3 аккуратные стеклянные плитки) и подсказки ═══
+            AnimatedContent(
+                targetState = running,
+                transitionSpec = {
+                    fadeIn(tween(260, easing = FastOutSlowInEasing)) togetherWith fadeOut(tween(180))
+                },
+                label = "metrics_area",
+            ) { isConnected ->
+                if (isConnected) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        if (diagBusy) {
-                            CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp, color = colors.primary)
-                        } else {
-                            Icon(Icons.Filled.Refresh, contentDescription = "Обновить", tint = colors.onSurface, modifier = Modifier.size(16.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MetricTile(Icons.Filled.ArrowDownward, formatRate(downBps), "Загрузка", colors.secondary, Modifier.weight(1f))
+                            MetricTile(Icons.Filled.ArrowUpward, formatRate(upBps), "Отдача", colors.tertiary, Modifier.weight(1f))
+                            MetricTile(
+                                Icons.Filled.Timer,
+                                if (livePingMs > 0) "$livePingMs мс" else "—",
+                                "Пинг",
+                                when {
+                                    livePingMs in 1..60 -> Color(0xFF66BB6A)
+                                    livePingMs in 61..140 -> Color(0xFFFFB74D)
+                                    livePingMs > 140 -> colors.error
+                                    else -> colors.onSurfaceVariant
+                                },
+                                Modifier.weight(1f),
+                            )
+                        }
+                        if (!compactHome && speedHistory.size >= 2) {
+                            Spacer(Modifier.height(10.dp))
+                            SpeedSparkline(
+                                samples = speedHistory,
+                                modifier = Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 4.dp),
+                            )
+                        }
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = if (busy) "Установка защищённого соединения…" else "Нажмите для подключения",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                        )
+                        if (awgError.isNotBlank()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(awgError, style = MaterialTheme.typography.labelSmall, color = colors.error, maxLines = 2)
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(14.dp))
 
-            // ═══ Сворачиваемая Liquid Glass карточка канала ═══
-            val cardShape = RoundedCornerShape(24.dp)
+            // ═══ Сворачиваемая Liquid Glass карточка канала (с аккуратной кнопкой ↻ внутри) ═══
+            val cardShape = RoundedCornerShape(22.dp)
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (cardExpanded) 180f else 0f,
+                animationSpec = tween(260, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+                label = "card_chevron",
+            )
             Surface(
                 modifier = Modifier.fillMaxWidth().mrttGlass(cardShape),
                 shape = cardShape,
@@ -431,23 +431,57 @@ internal fun ConnectionHome(
                             color = colors.onSurface,
                             modifier = Modifier.weight(1f),
                         )
+                        // Аккуратная кнопка обновления пинга / проверки IP в шапке карточки
                         Box(
                             modifier = Modifier
-                                .size(28.dp)
+                                .size(30.dp)
                                 .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.08f)),
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .clickable {
+                                    if (running) {
+                                        if (haptics) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                        scope.launch {
+                                            CrimsonController.measureRealPing()
+                                            CrimsonController.runFullDiagnostics()
+                                        }
+                                        Toast.makeText(context, "Обновляем пинг и IP…", Toast.LENGTH_SHORT).show()
+                                    } else if (!diagBusy) {
+                                        scope.launch {
+                                            CrimsonController.runFullDiagnostics()
+                                            openDiagnostics()
+                                        }
+                                    }
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (diagBusy) {
+                                CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 1.8.dp, color = colors.primary)
+                            } else {
+                                Icon(Icons.Filled.Refresh, contentDescription = "Обновить", tint = colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.06f)),
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = if (cardExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                imageVector = Icons.Filled.ExpandMore,
                                 contentDescription = null,
                                 tint = colors.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(18.dp).rotate(chevronRotation),
                             )
                         }
                     }
 
-                    AnimatedVisibility(visible = cardExpanded) {
+                    AnimatedVisibility(
+                        visible = cardExpanded,
+                        enter = expandVertically(tween(260, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) + fadeIn(tween(200)),
+                        exit = shrinkVertically(tween(220, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) + fadeOut(tween(150)),
+                    ) {
                         Column(
                             modifier = Modifier.padding(top = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -489,8 +523,14 @@ internal fun ConnectionHome(
             Spacer(Modifier.height(12.dp))
         }
 
-        // ═══ Нижний док Liquid Glass: [ 🇫🇮 Финляндия · Авто >> ]  [ 📋 ] ═══
-        val dockShape = RoundedCornerShape(22.dp)
+        // ═══ Нижний док Liquid Glass: [ 🇫🇮 Финляндия · Авто > ]  [ 📋 ] ═══
+        val dockShape = RoundedCornerShape(20.dp)
+        val locInteraction = remember { MutableInteractionSource() }
+        val locPressed by locInteraction.collectIsPressedAsState()
+        val locScale by animateFloatAsState(if (locPressed) 0.97f else 1f, spring(0.65f, 1400f), label = "loc_scale")
+        val pasteInteraction = remember { MutableInteractionSource() }
+        val pastePressed by pasteInteraction.collectIsPressedAsState()
+        val pasteScale by animateFloatAsState(if (pastePressed) 0.93f else 1f, spring(0.65f, 1400f), label = "paste_scale")
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -498,9 +538,11 @@ internal fun ConnectionHome(
         ) {
             Surface(
                 onClick = { showLocationSheet = true },
+                interactionSource = locInteraction,
                 modifier = Modifier
                     .weight(1f)
-                    .height(60.dp)
+                    .height(58.dp)
+                    .graphicsLayer { scaleX = locScale; scaleY = locScale }
                     .mrttGlass(dockShape, selected = false),
                 shape = dockShape,
                 color = Color.Transparent,
@@ -538,8 +580,10 @@ internal fun ConnectionHome(
 
             Surface(
                 onClick = ::pasteKeyFromClipboard,
+                interactionSource = pasteInteraction,
                 modifier = Modifier
-                    .size(60.dp)
+                    .size(58.dp)
+                    .graphicsLayer { scaleX = pasteScale; scaleY = pasteScale }
                     .mrttGlass(dockShape, selected = false),
                 shape = dockShape,
                 color = Color.Transparent,
@@ -655,14 +699,32 @@ private fun FeatureLine(icon: ImageVector, text: String, tint: Color) {
 }
 
 @Composable
-private fun MetricTile(icon: ImageVector, value: String, label: String, accent: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
-            Spacer(Modifier.width(3.dp))
-            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+private fun MetricTile(icon: ImageVector, value: String, label: String, accent: Color, modifier: Modifier = Modifier) {
+    val tileShape = RoundedCornerShape(16.dp)
+    Surface(
+        shape = tileShape,
+        color = Color.Transparent,
+        modifier = modifier.mrttGlass(tileShape, selected = false),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(13.dp))
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    value,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

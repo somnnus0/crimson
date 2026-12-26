@@ -55,7 +55,8 @@ data class CrimsonVisualConfig(
     val orbStyle: String = "lens",        // "lens", "rings", "neon"
     val bgStyle: String = "halo",         // "clean", "halo", "aurora"
     val particleMode: String = "moving",  // "off", "static", "moving"
-    val particleDensity: Int = 1,         // 0 = 12, 1 = 20, 2 = 30
+    val particleType: String = "sparks",  // "sparks", "snow"
+    val particleDensity: Int = 1,         // 0 = 14, 1 = 24, 2 = 38
     val particleSpeed: Int = 1,           // 0 = slow, 1 = medium, 2 = fast
 ) {
     val glowFactor: Float
@@ -68,14 +69,14 @@ data class CrimsonVisualConfig(
 
     val particleCount: Int
         get() = when (particleDensity) {
-            0 -> 12
-            2 -> 30
-            else -> 20
+            0 -> 14
+            2 -> 38
+            else -> 24
         }
 
     val particleVelocity: Float
         get() = when (particleSpeed) {
-            0 -> 0.45f
+            0 -> 0.50f
             2 -> 1.65f
             else -> 0.95f
         }

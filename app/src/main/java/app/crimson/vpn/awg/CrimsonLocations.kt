@@ -418,6 +418,9 @@ object CrimsonPrefs {
     private val _particleMode = MutableStateFlow("moving")
     val particleMode: StateFlow<String> = _particleMode.asStateFlow()
 
+    private val _particleType = MutableStateFlow("sparks")
+    val particleType: StateFlow<String> = _particleType.asStateFlow()
+
     private val _particleDensity = MutableStateFlow(1)
     val particleDensity: StateFlow<Int> = _particleDensity.asStateFlow()
 
@@ -446,6 +449,7 @@ object CrimsonPrefs {
             _amoledBlack.value = p.getBoolean("amoled_black", false)
             _bgStyle.value = p.getString("bg_style", "halo") ?: "halo"
             _particleMode.value = p.getString("particle_mode", "moving") ?: "moving"
+            _particleType.value = p.getString("particle_type", "sparks") ?: "sparks"
             _particleDensity.value = p.getInt("particle_density", 1).coerceIn(0, 2)
             _particleSpeed.value = p.getInt("particle_speed", 1).coerceIn(0, 2)
             loaded = true
@@ -506,6 +510,15 @@ object CrimsonPrefs {
     }
     fun setParticleMode(context: Context, v: String) {
         _particleMode.value = v; edit(context) { putString("particle_mode", v) }
+    }
+    fun setParticleType(context: Context, v: String) {
+        _particleType.value = v
+        if (v == "snow" && _particleMode.value == "off") {
+            _particleMode.value = "moving"
+            edit(context) { putString("particle_type", v); putString("particle_mode", "moving") }
+        } else {
+            edit(context) { putString("particle_type", v) }
+        }
     }
     fun setParticleDensity(context: Context, v: Int) {
         val c = v.coerceIn(0, 2); _particleDensity.value = c; edit(context) { putInt("particle_density", c) }

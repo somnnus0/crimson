@@ -1,6 +1,7 @@
 package app.crimson.vpn
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -74,8 +75,14 @@ internal fun ConnectionOrb(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && !reducedMotion) 0.93f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 1400f),
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 1200f),
         label = "core_press",
+    )
+
+    val connectedBlend by animateFloatAsState(
+        targetValue = if (connected) 1f else 0f,
+        animationSpec = tween(durationMillis = if (reducedMotion) 120 else 420, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        label = "core_blend",
     )
 
     val glyphColor by animateColorAsState(
@@ -84,24 +91,29 @@ internal fun ConnectionOrb(
             busy -> colors.secondary
             else -> Color(0xFFE6E4EA)
         },
-        animationSpec = tween(220),
+        animationSpec = tween(320),
         label = "core_glyph",
     )
 
-    val spinAngle = if (busy && !reducedMotion) {
-        val transition = rememberInfiniteTransition(label = "core_spin")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 1200, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "spin_deg",
-        ).value
-    } else {
-        0f
-    }
+    val busyTransition = if (busy && !reducedMotion) rememberInfiniteTransition(label = "core_spin") else null
+    val spinAngle = busyTransition?.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1150, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "spin_deg",
+    )?.value ?: 0f
+    val busyPulse = busyTransition?.animateFloat(
+        initialValue = 0.96f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = CubicBezierEasing(0.45f, 0f, 0.55f, 1f)),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "busy_pulse",
+    )?.value ?: 1f
 
     Box(
         modifier = modifier
@@ -124,24 +136,25 @@ internal fun ConnectionOrb(
             val cy = size.height / 2f
             val r = size.minDimension * 0.41f
 
-            // 1. Мягкое внешнее свечение (зависит от ползунка Glow)
+            // 1. Мягкое внешнее свечение с плавным переходом состояния
             if (glow > 0.01f) {
-                val baseGlow = when {
-                    connected -> 0.42f * glow
-                    busy -> 0.28f * glow
-                    else -> 0.14f * glow
-                }.coerceAtMost(0.75f)
+                val idleAlpha = 0.14f
+                val connAlpha = 0.44f
+                val mixedAlpha = idleAlpha + (connAlpha - idleAlpha) * connectedBlend
+                val baseGlow = (if (busy) maxOf(mixedAlpha, 0.30f) else mixedAlpha) * glow
+                val safeGlow = baseGlow.coerceAtMost(0.78f)
+                val glowRadius = r * (1.48f + 0.12f * connectedBlend) * busyPulse
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            colors.primary.copy(alpha = baseGlow),
-                            colors.primary.copy(alpha = baseGlow * 0.32f),
+                            colors.primary.copy(alpha = safeGlow),
+                            colors.primary.copy(alpha = safeGlow * 0.32f),
                             Color.Transparent,
                         ),
                         center = Offset(cx, cy),
-                        radius = r * 1.56f,
+                        radius = glowRadius,
                     ),
-                    radius = r * 1.56f,
+                    radius = glowRadius,
                     center = Offset(cx, cy),
                 )
             }

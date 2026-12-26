@@ -7,12 +7,24 @@ import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -410,6 +422,7 @@ internal fun CrimsonSettingsScreen(
     val amoledBlack by CrimsonPrefs.amoledBlack.collectAsStateWithLifecycle()
     val bgStyle by CrimsonPrefs.bgStyle.collectAsStateWithLifecycle()
     val particleMode by CrimsonPrefs.particleMode.collectAsStateWithLifecycle()
+    val particleType by CrimsonPrefs.particleType.collectAsStateWithLifecycle()
     val particleDensity by CrimsonPrefs.particleDensity.collectAsStateWithLifecycle()
     val particleSpeed by CrimsonPrefs.particleSpeed.collectAsStateWithLifecycle()
     val compactHome by CrimsonPrefs.compactHome.collectAsStateWithLifecycle()
@@ -585,7 +598,7 @@ internal fun CrimsonSettingsScreen(
             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
             Text("Стиль поверхностей", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ModeChip("Жидкое стекло", glassStyle == "liquid", Modifier.weight(1f)) { CrimsonPrefs.setGlassStyle(context, "liquid") }
+                ModeChip("Жидкое", glassStyle == "liquid", Modifier.weight(1f)) { CrimsonPrefs.setGlassStyle(context, "liquid") }
                 ModeChip("Матовое", glassStyle == "frosted", Modifier.weight(1f)) { CrimsonPrefs.setGlassStyle(context, "frosted") }
                 ModeChip("Плоский", glassStyle == "flat", Modifier.weight(1f)) { CrimsonPrefs.setGlassStyle(context, "flat") }
             }
@@ -614,7 +627,12 @@ internal fun CrimsonSettingsScreen(
                 ModeChip("Ореол", bgStyle == "halo", Modifier.weight(1f)) { CrimsonPrefs.setBgStyle(context, "halo") }
                 ModeChip("Сияние", bgStyle == "aurora", Modifier.weight(1f)) { CrimsonPrefs.setBgStyle(context, "aurora") }
             }
-            Text("Частицы на фоне", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text("Эффект на фоне", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModeChip("Искры", particleType == "sparks", Modifier.weight(1f)) { CrimsonPrefs.setParticleType(context, "sparks") }
+                ModeChip("❄ Снежинки", particleType == "snow", Modifier.weight(1f)) { CrimsonPrefs.setParticleType(context, "snow") }
+            }
+            Text("Режим частиц", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ModeChip("Выкл", particleMode == "off", Modifier.weight(1f)) { CrimsonPrefs.setParticleMode(context, "off") }
                 ModeChip("Статика", particleMode == "static", Modifier.weight(1f)) { CrimsonPrefs.setParticleMode(context, "static") }
@@ -776,7 +794,7 @@ internal fun CrimsonSettingsScreen(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text("Telegram-бот @fi_panel_42_bot", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text("Ключи, приглашения, статус сервера и продление", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                    Text("Ключи, статус сервера, трафик и продление", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                 }
                 Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = colors.onSurfaceVariant)
             }
@@ -798,6 +816,11 @@ private fun CollapsibleCard(
 ) {
     var expanded by remember { mutableStateOf(initiallyExpanded) }
     val colors = MaterialTheme.colorScheme
+    val rot by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(260, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)),
+        label = "collapse_arrow",
+    )
     AppSectionCard {
         Row(
             modifier = Modifier.fillMaxWidth().clickable { expanded = !expanded },
@@ -810,15 +833,16 @@ private fun CollapsibleCard(
                 Text(subtitle, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Icon(
-                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                imageVector = Icons.Filled.ExpandMore,
                 contentDescription = null,
                 tint = colors.onSurfaceVariant,
+                modifier = Modifier.rotate(rot),
             )
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
-            exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(140)),
+            enter = expandVertically(tween(260, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) + fadeIn(tween(200)),
+            exit = shrinkVertically(tween(220, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f))) + fadeOut(tween(150)),
         ) {
             Column(
                 modifier = Modifier.padding(top = 8.dp),
@@ -835,18 +859,18 @@ private fun ModeChip(label: String, selected: Boolean, modifier: Modifier, onCli
     val shape = RoundedCornerShape(14.dp)
     Surface(
         onClick = onClick,
-        modifier = modifier.mrttGlass(shape, selected = selected),
+        modifier = modifier.heightIn(min = 38.dp).mrttGlass(shape, selected = selected),
         shape = shape,
         color = Color.Transparent,
     ) {
-        Box(modifier = Modifier.padding(vertical = 9.dp, horizontal = 4.dp), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp), contentAlignment = Alignment.Center) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.5.sp, lineHeight = 14.sp),
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                 color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -1076,18 +1100,39 @@ internal fun WhatsNewDialog(versionName: String, notes: String, onClose: () -> U
 private fun CustomizationLivePreview() {
     val colors = MaterialTheme.colorScheme
     val visual = LocalCrimsonVisual.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val reducedMotion by CrimsonPrefs.reducedMotion.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(20.dp)
     val dockShape = RoundedCornerShape(14.dp)
+    val moving = visual.particleMode == "moving" && !reducedMotion
+    val speed = visual.particleVelocity
+    val isSnow = visual.particleType == "snow"
+    val phaseState = remember { mutableFloatStateOf(0f) }
+
+    LaunchedEffect(lifecycle, moving, speed) {
+        if (!moving) return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var lastNs = 0L
+            while (true) {
+                withFrameNanos { nowNs ->
+                    if (lastNs != 0L) {
+                        val dt = ((nowNs - lastNs) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                        phaseState.floatValue = (phaseState.floatValue + dt * 0.14f * speed) % 1000f
+                    }
+                    lastNs = nowNs
+                }
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(146.dp)
+            .height(152.dp)
             .clip(shape)
             .background(colors.background)
             .border(0.85.dp, Color.White.copy(alpha = 0.12f), shape),
     ) {
-        // Мини-фон с текущим стилем ореола/сияния и частицами
         androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -1102,15 +1147,39 @@ private fun CustomizationLivePreview() {
                 )
             }
             if (visual.particleMode != "off") {
-                val n = (visual.particleCount / 2).coerceAtLeast(6)
+                val n = (visual.particleCount / 2 + 4).coerceAtLeast(8)
+                val t = phaseState.floatValue
+                val ice = Color(0xFFEAF4FF)
                 for (i in 0 until n) {
-                    val fx = ((i * 67 + 13) % 94 + 3) / 100f
-                    val fy = ((i * 37 + 9) % 86 + 7) / 100f
-                    drawCircle(
-                        color = if (i % 4 == 0) colors.primary.copy(alpha = 0.35f) else Color.White.copy(alpha = 0.22f),
-                        radius = if (i % 3 == 0) 2.2f else 1.4f,
-                        center = androidx.compose.ui.geometry.Offset(w * fx, h * fy),
-                    )
+                    val sx = ((i * 67 + 13) % 94 + 3) / 100f
+                    val sy = ((i * 37 + 9) % 90 + 5) / 100f
+                    val rate = 0.55f + (i % 4) * 0.22f
+                    if (isSnow) {
+                        val fy = (sy + t * rate * 0.45f) % 1f
+                        val fx = ((sx + sin(t * 4.5f * rate + i) * 0.03f) + 1f) % 1f
+                        val cx = w * fx
+                        val cy = h * fy
+                        val sz = if (i % 3 == 0) 5.5f else 2.2f
+                        if (sz > 4f) {
+                            val ang0 = t * 1.4f + i
+                            for (a in 0 until 3) {
+                                val ang = ang0 + a * 1.0471976f
+                                val dx = cos(ang) * sz
+                                val dy = sin(ang) * sz
+                                drawLine(ice.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(cx - dx, cy - dy), androidx.compose.ui.geometry.Offset(cx + dx, cy + dy), strokeWidth = 1.2f, cap = StrokeCap.Round)
+                            }
+                        } else {
+                            drawCircle(ice.copy(alpha = 0.40f), radius = sz, center = androidx.compose.ui.geometry.Offset(cx, cy))
+                        }
+                    } else {
+                        val fy = (((sy - t * rate * 0.40f) % 1f) + 1f) % 1f
+                        val fx = (sx + sin(t * 5f + i) * 0.02f).coerceIn(0.02f, 0.98f)
+                        drawCircle(
+                            color = if (i % 4 == 0) colors.primary.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.24f),
+                            radius = if (i % 3 == 0) 2.2f else 1.4f,
+                            center = androidx.compose.ui.geometry.Offset(w * fx, h * fy),
+                        )
+                    }
                 }
             }
         }

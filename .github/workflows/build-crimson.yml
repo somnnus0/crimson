@@ -1,4 +1,4 @@
-name: Build CRIMSON APK
+name: Build CRIMSON v1.3.0 (Android + Windows)
 
 on:
   push:
@@ -78,27 +78,108 @@ jobs:
 
       - name: Collect APK
         run: |
-          mkdir -p dist
+          mkdir -p dist-apk
           APK_PATH="$(find app/build/outputs/apk/release -name '*.apk' | head -n1)"
-          echo "Found APK: $APK_PATH"
           test -n "$APK_PATH"
-          cp "$APK_PATH" dist/CRIMSON-v1.2.1-arm64-v8a.apk
-          ls -lh dist/CRIMSON-v1.2.1-arm64-v8a.apk
-          sha256sum dist/CRIMSON-v1.2.1-arm64-v8a.apk | tee dist/SHA256SUMS.txt
+          cp "$APK_PATH" dist-apk/CRIMSON-v1.3.0-arm64-v8a.apk
+          ls -lh dist-apk/CRIMSON-v1.3.0-arm64-v8a.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: CRIMSON-v1.2.1-arm64-v8a
-          path: dist/
+          name: crimson-apk
+          path: dist-apk/
 
-      - name: Publish GitHub Release v1.2.1
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout CRIMSON
+        uses: actions/checkout@v4
+
+      - name: Setup Go 1.26
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build crimson-core.exe (AmneziaWG + Wintun)
+        shell: pwsh
+        run: |
+          Push-Location desktop/core
+          go get golang.zx2c4.com/wireguard/windows@master
+          go mod tidy
+          $env:GOOS = "windows"
+          $env:GOARCH = "amd64"
+          $env:CGO_ENABLED = "0"
+          go build -trimpath -ldflags "-s -w -H windowsgui" -o ../../dist-win/CRIMSON/crimson-core.exe .
+          Pop-Location
+
+      - name: Download Official Wintun Driver (amd64)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://www.wintun.net/builds/wintun-0.14.1.zip" -OutFile "wintun.zip"
+          Expand-Archive -Path "wintun.zip" -DestinationPath "wintun_tmp" -Force
+          Copy-Item "wintun_tmp/wintun/bin/amd64/wintun.dll" -Destination "dist-win/CRIMSON/wintun.dll" -Force
+
+      - name: Build CRIMSON.exe (WPF + WebView2)
+        shell: pwsh
+        run: |
+          dotnet publish desktop/ui/CRIMSON.csproj -c Release -r win-x64 --self-contained false -o dist-win/CRIMSON
+
+      - name: Package CRIMSON-v1.3.0-windows-x64.zip
+        shell: pwsh
+        run: |
+          Get-ChildItem dist-win/CRIMSON/*.pdb -ErrorAction SilentlyContinue | Remove-Item -Force
+          Compress-Archive -Path "dist-win/CRIMSON/*" -DestinationPath "dist-win/CRIMSON-v1.3.0-windows-x64.zip" -Force
+          Get-Item "dist-win/CRIMSON-v1.3.0-windows-x64.zip" | Select-Object Name,Length
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: crimson-windows
+          path: dist-win/CRIMSON-v1.3.0-windows-x64.zip
+
+  release:
+    runs-on: ubuntu-24.04
+    needs: [ build-apk, build-windows ]
+
+    steps:
+      - name: Checkout CRIMSON
+        uses: actions/checkout@v4
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: crimson-apk
+          path: release-dist
+
+      - name: Download Windows ZIP
+        uses: actions/download-artifact@v4
+        with:
+          name: crimson-windows
+          path: release-dist
+
+      - name: Generate Checksums
+        run: |
+          cd release-dist
+          sha256sum CRIMSON-v1.3.0-arm64-v8a.apk CRIMSON-v1.3.0-windows-x64.zip | tee SHA256SUMS.txt
+          ls -lh
+
+      - name: Publish GitHub Release v1.3.0
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.1
-          name: CRIMSON v1.2.1
-          body_path: release-notes/1.2.1.md
+          tag_name: v1.3.0
+          name: CRIMSON v1.3.0 (Android + Windows)
+          body_path: release-notes/1.3.0.md
           files: |
-            dist/CRIMSON-v1.2.1-arm64-v8a.apk
-            dist/SHA256SUMS.txt
+            release-dist/CRIMSON-v1.3.0-arm64-v8a.apk
+            release-dist/CRIMSON-v1.3.0-windows-x64.zip
+            release-dist/SHA256SUMS.txt
           make_latest: true

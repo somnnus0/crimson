@@ -16,14 +16,24 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.cos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -224,10 +234,11 @@ class MainActivity : ComponentActivity() {
             val orbStyle by CrimsonPrefs.orbStyle.collectAsStateWithLifecycle()
             val bgStyle by CrimsonPrefs.bgStyle.collectAsStateWithLifecycle()
             val particleMode by CrimsonPrefs.particleMode.collectAsStateWithLifecycle()
+            val particleType by CrimsonPrefs.particleType.collectAsStateWithLifecycle()
             val particleDensity by CrimsonPrefs.particleDensity.collectAsStateWithLifecycle()
             val particleSpeed by CrimsonPrefs.particleSpeed.collectAsStateWithLifecycle()
 
-            val visual = remember(amoledBlack, glassStyle, glowLevel, orbStyle, bgStyle, particleMode, particleDensity, particleSpeed) {
+            val visual = remember(amoledBlack, glassStyle, glowLevel, orbStyle, bgStyle, particleMode, particleType, particleDensity, particleSpeed) {
                 CrimsonVisualConfig(
                     amoledBlack = amoledBlack,
                     glassStyle = glassStyle,
@@ -235,6 +246,7 @@ class MainActivity : ComponentActivity() {
                     orbStyle = orbStyle,
                     bgStyle = bgStyle,
                     particleMode = particleMode,
+                    particleType = particleType,
                     particleDensity = particleDensity,
                     particleSpeed = particleSpeed,
                 )
@@ -431,61 +443,67 @@ fun MainScreen(settingsStore: SettingsStore) {
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
             topBar = {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (screenTitle != null) {
-                        IconButton(
-                            onClick = {
+                val ease = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+                AnimatedContent(
+                    targetState = screenTitle,
+                    transitionSpec = {
+                        (fadeIn(tween(240, easing = ease)) + slideInHorizontally(tween(260, easing = ease)) {
+                            if (targetState != null) it / 8 else -it / 8
+                        }) togetherWith (fadeOut(tween(170)))
+                    },
+                    label = "topbar_transition",
+                ) { title ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (title != null) {
+                            TopGlassAction(Icons.AutoMirrored.Filled.ArrowBack, "Назад") {
                                 currentScreen = when (currentScreen) {
                                     ScreenId.ADVANCED_PROFILES -> ScreenId.LOCATIONS
                                     ScreenId.TRANSPORT -> ScreenId.SETTINGS
                                     else -> ScreenId.HOME
                                 }
                             }
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = MaterialTheme.colorScheme.onBackground)
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = screenTitle,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        CrimsonShieldLogo(size = 28.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                            Spacer(Modifier.width(12.dp))
                             Text(
-                                text = "CRIMSON",
-                                fontFamily = AppFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 19.sp,
-                                letterSpacing = 1.4.sp,
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.weight(1f),
                             )
-                            Spacer(Modifier.width(7.dp))
-                            Text(
-                                text = currentVersion,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        } else {
+                            CrimsonShieldLogo(size = 28.dp)
+                            Spacer(Modifier.width(10.dp))
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "CRIMSON",
+                                    fontFamily = AppFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 19.sp,
+                                    letterSpacing = 1.4.sp,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                )
+                                Spacer(Modifier.width(7.dp))
+                                Text(
+                                    text = currentVersion,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
 
-                        // 3 элегантные кнопки в шапке вместо выдвижного меню Quattro!
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TopGlassAction(Icons.Filled.AltRoute, "Приложения и сайты") { currentScreen = ScreenId.ROUTING }
-                            TopGlassAction(Icons.Filled.Terminal, "Диагностика") { currentScreen = ScreenId.DIAGNOSTICS }
-                            TopGlassAction(Icons.Filled.Settings, "Настройки", badgeDot = hasUpdate) { currentScreen = ScreenId.SETTINGS }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TopGlassAction(Icons.Filled.AltRoute, "Приложения и сайты") { currentScreen = ScreenId.ROUTING }
+                                TopGlassAction(Icons.Filled.Terminal, "Диагностика") { currentScreen = ScreenId.DIAGNOSTICS }
+                                TopGlassAction(Icons.Filled.Settings, "Настройки", badgeDot = hasUpdate) { currentScreen = ScreenId.SETTINGS }
+                            }
                         }
                     }
                 }
@@ -497,6 +515,7 @@ fun MainScreen(settingsStore: SettingsStore) {
                     .padding(padding)
                     .consumeWindowInsets(padding)
             ) {
+                val smoothEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
                 AnimatedContent(
                     targetState = currentScreen,
                     transitionSpec = {
@@ -504,20 +523,27 @@ fun MainScreen(settingsStore: SettingsStore) {
                         val returningHome = targetState == ScreenId.HOME && initialState != ScreenId.HOME
                         when {
                             enteringSub -> (
-                                slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 3 } +
-                                    fadeIn(tween(220))
+                                slideInHorizontally(tween(300, easing = smoothEase)) { it / 4 } +
+                                    scaleIn(tween(300, easing = smoothEase), initialScale = 0.96f) +
+                                    fadeIn(tween(240, easing = smoothEase))
                                 ) togetherWith (
-                                slideOutHorizontally(tween(220, easing = FastOutSlowInEasing)) { -it / 8 } +
+                                slideOutHorizontally(tween(240, easing = smoothEase)) { -it / 10 } +
+                                    scaleOut(tween(240, easing = smoothEase), targetScale = 0.97f) +
                                     fadeOut(tween(180))
                                 )
                             returningHome -> (
-                                slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 6 } +
-                                    fadeIn(tween(200))
+                                slideInHorizontally(tween(280, easing = smoothEase)) { -it / 8 } +
+                                    scaleIn(tween(280, easing = smoothEase), initialScale = 0.97f) +
+                                    fadeIn(tween(220, easing = smoothEase))
                                 ) togetherWith (
-                                slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 3 } +
+                                slideOutHorizontally(tween(260, easing = smoothEase)) { it / 4 } +
+                                    scaleOut(tween(260, easing = smoothEase), targetScale = 0.96f) +
                                     fadeOut(tween(180))
                                 )
-                            else -> fadeIn(tween(200)) togetherWith fadeOut(tween(160))
+                            else -> (
+                                slideInHorizontally(tween(250, easing = smoothEase)) { it / 6 } +
+                                    fadeIn(tween(200))
+                                ) togetherWith fadeOut(tween(160))
                         }
                     },
                     label = "screen_transition",
@@ -589,17 +615,28 @@ private fun TopGlassAction(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(13.dp)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.90f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 1400f),
+        label = "top_action_scale",
+    )
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = shape,
         color = Color.Transparent,
-        modifier = Modifier.size(38.dp).mrttGlass(shape),
+        modifier = Modifier
+            .size(38.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .mrttGlass(shape),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = description,
-                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
                 modifier = Modifier.size(19.dp),
             )
             if (badgeDot) {
@@ -616,8 +653,7 @@ private fun TopGlassAction(
 }
 
 /**
- * Оптимизированный фон с настраиваемым стилем (Чистый / Ореол / Сияние)
- * и ультра-лёгкими движущимися частицами (30 FPS cap, 0 аллокаций в кадре, пауза в фоне).
+ * Оптимизированный фон (Чистый / Ореол / Сияние) с VSync частицами или снежинками (0 аллокаций в кадре).
  */
 @Composable
 private fun AppBackdrop(
@@ -636,14 +672,15 @@ private fun AppBackdrop(
     val bgStyle = visual.bgStyle
     val count = visual.particleCount
     val speed = visual.particleVelocity
+    val isSnow = visual.particleType == "snow"
     val moving = animateParticles && visual.particleMode == "moving" && !reducedMotion
 
-    // Предвычисленные детерминированные координаты частиц (0 аллокаций при отрисовке!)
-    val seedsX = remember(count) { FloatArray(count) { i -> ((i * 73 + 17) % 100) / 100f } }
+    val seedsX = remember(count) { FloatArray(count) { i -> ((i * 73 + 17) % 98 + 1) / 100f } }
     val seedsY = remember(count) { FloatArray(count) { i -> ((i * 41 + 13) % 100) / 100f } }
-    val radii = remember(count) { FloatArray(count) { i -> if (i % 5 == 0) 2.5f else if (i % 2 == 0) 1.7f else 1.2f } }
-    val alphas = remember(count) { FloatArray(count) { i -> if (i % 4 == 0) 0.24f else 0.12f } }
-    val rates = remember(count) { FloatArray(count) { i -> 0.55f + (i % 5) * 0.22f } }
+    val radii = remember(count) { FloatArray(count) { i -> if (i % 5 == 0) 2.6f else if (i % 2 == 0) 1.8f else 1.25f } }
+    val snowSizes = remember(count) { FloatArray(count) { i -> when (i % 4) { 0 -> 8.5f; 1 -> 5.8f; 2 -> 3.6f; else -> 2.1f } } }
+    val alphas = remember(count) { FloatArray(count) { i -> if (i % 4 == 0) 0.28f else if (i % 2 == 0) 0.18f else 0.12f } }
+    val rates = remember(count) { FloatArray(count) { i -> 0.52f + (i % 5) * 0.20f } }
 
     val phaseState = remember { mutableFloatStateOf(0f) }
 
@@ -701,14 +738,42 @@ private fun AppBackdrop(
                 val w = size.width
                 val h = size.height
                 val t = phaseState.floatValue
-                for (i in 0 until count) {
-                    val yNorm = (seedsY[i] - t * rates[i] * 0.35f)
-                    val wrappedY = ((yNorm % 1f) + 1f) % 1f
-                    val driftX = sin((t * 6.28f * rates[i]) + i) * 0.018f
-                    val x = ((seedsX[i] + driftX).coerceIn(0.01f, 0.99f)) * w
-                    val y = wrappedY * h
-                    val col = if (i % 6 == 0) primary.copy(alpha = alphas[i] * 1.1f) else Color.White.copy(alpha = alphas[i])
-                    drawCircle(color = col, radius = radii[i], center = Offset(x, y))
+                if (isSnow) {
+                    val iceTint = Color(0xFFEAF4FF)
+                    for (i in 0 until count) {
+                        val fallY = (seedsY[i] + t * rates[i] * 0.42f) % 1f
+                        val sway = sin((t * 4.2f * rates[i]) + i * 1.3f) * (0.022f + (i % 3) * 0.006f)
+                        val x = ((seedsX[i] + sway + 1f) % 1f) * w
+                        val y = fallY * h
+                        val sz = snowSizes[i]
+                        val a = (alphas[i] * 1.55f).coerceAtMost(0.55f)
+                        if (sz >= 5.0f) {
+                            // 6-лучевая кристаллическая снежинка с плавным вращением
+                            val baseAngle = t * (1.2f + (i % 3) * 0.45f) * (if (i % 2 == 0) 1f else -1f) + i
+                            val strokeW = (sz * 0.13f).coerceAtLeast(1.1f)
+                            val col = iceTint.copy(alpha = a)
+                            for (arm in 0 until 3) {
+                                val ang = baseAngle + arm * 1.0471976f // 60 deg
+                                val dx = cos(ang) * sz
+                                val dy = sin(ang) * sz
+                                drawLine(col, Offset(x - dx, y - dy), Offset(x + dx, y + dy), strokeWidth = strokeW, cap = StrokeCap.Round)
+                            }
+                            drawCircle(iceTint.copy(alpha = a * 0.32f), radius = sz * 1.35f, center = Offset(x, y))
+                        } else {
+                            // Мягкая дальняя снежинка (боке)
+                            drawCircle(iceTint.copy(alpha = a * 0.85f), radius = sz, center = Offset(x, y))
+                        }
+                    }
+                } else {
+                    for (i in 0 until count) {
+                        val yNorm = (seedsY[i] - t * rates[i] * 0.35f)
+                        val wrappedY = ((yNorm % 1f) + 1f) % 1f
+                        val driftX = sin((t * 6.28f * rates[i]) + i) * 0.018f
+                        val x = ((seedsX[i] + driftX).coerceIn(0.01f, 0.99f)) * w
+                        val y = wrappedY * h
+                        val col = if (i % 6 == 0) primary.copy(alpha = alphas[i] * 1.15f) else Color.White.copy(alpha = alphas[i])
+                        drawCircle(color = col, radius = radii[i], center = Offset(x, y))
+                    }
                 }
             }
         }

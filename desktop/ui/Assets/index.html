@@ -1,0 +1,1469 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CRIMSON</title>
+<style>
+:root {
+  --bg: #0A090B;
+  --surface: #141318;
+  --surface-hi: #1D1C23;
+  --primary: #C41E30;
+  --primary-rgb: 196, 30, 48;
+  --secondary: #DF384A;
+  --secondary-rgb: 223, 56, 74;
+  --tertiary: #D6A86E;
+  --text: #F2F2F5;
+  --muted: #8E8D96;
+  --border: rgba(255,255,255,0.10);
+  --border-hi: rgba(196,30,48,0.55);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --glass-top: rgba(22, 22, 27, 0.84);
+  --glass-bot: rgba(12, 12, 16, 0.92);
+  --glass-sheen: 0.055;
+  --glow-factor: 0.55;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-drag: none; }
+html, body {
+  width: 100%; height: 100%; overflow: hidden;
+  background: var(--bg); color: var(--text);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  font-size: 13.5px; line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+#bg-canvas {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 0;
+}
+.app {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column;
+  width: 100%; height: 100%;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+/* ── Titlebar ── */
+.topbar {
+  display: flex; align-items: center; gap: 10px;
+  padding: 13px 16px 10px;
+  flex-shrink: 0;
+}
+.drag-zone {
+  display: flex; align-items: center; gap: 10px;
+  flex: 1; min-width: 0; cursor: default;
+}
+.brand-title {
+  font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  font-weight: 700; font-size: 17px; letter-spacing: 1.8px;
+}
+.brand-ver { font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+.nav-title {
+  font-weight: 650; font-size: 16.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.top-actions { display: flex; align-items: center; gap: 6px; }
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 11px;
+  display: grid; place-items: center; cursor: pointer;
+  color: rgba(242,242,245,0.86); position: relative;
+  transition: transform .18s var(--ease), border-color .22s var(--ease), background .22s var(--ease);
+}
+.icon-btn:hover { color: #fff; border-color: rgba(255,255,255,0.20) !important; }
+.icon-btn:active { transform: scale(0.91); }
+.icon-btn.win-btn {
+  width: 30px; height: 30px; border-radius: 9px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
+}
+.icon-btn.win-close:hover { background: rgba(220,53,69,0.28); border-color: rgba(220,53,69,0.55) !important; }
+.badge-dot {
+  position: absolute; top: 5px; right: 5px; width: 7px; height: 7px;
+  border-radius: 50%; background: var(--primary);
+  box-shadow: 0 0 8px var(--primary); display: none;
+}
+.badge-dot.show { display: block; }
+
+/* ── Smoked Obsidian Liquid Glass ── */
+.glass {
+  position: relative;
+  background: linear-gradient(180deg, var(--glass-top), var(--glass-bot));
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255,255,255, var(--glass-sheen)), 0 6px 22px rgba(0,0,0,0.34);
+  transition: border-color .24s var(--ease), background .24s var(--ease), transform .18s var(--ease), box-shadow .24s var(--ease);
+}
+.glass.selected {
+  background: linear-gradient(180deg, rgba(var(--primary-rgb), 0.16), var(--glass-bot));
+  border-color: rgba(var(--primary-rgb), 0.56);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 0 18px rgba(var(--primary-rgb), calc(0.14 * var(--glow-factor)));
+}
+body.style-frosted .glass {
+  background: linear-gradient(180deg, rgba(24,24,30,0.93), rgba(14,14,18,0.97));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+}
+body.style-flat .glass {
+  background: var(--surface);
+  border-color: rgba(255,255,255,0.07);
+  box-shadow: none;
+}
+body.style-flat .glass.selected {
+  background: var(--surface-hi);
+  border-color: rgba(var(--primary-rgb), 0.52);
+}
+
+/* ── Views with smooth shared-axis transitions ── */
+.viewport { position: relative; flex: 1; overflow: hidden; }
+.view {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  padding: 2px 18px 14px;
+  overflow-y: auto; overflow-x: hidden;
+  opacity: 0; pointer-events: none;
+  transform: translateX(26px) scale(0.975);
+  transition: opacity .28s var(--ease), transform .32s var(--ease);
+}
+.view.active {
+  opacity: 1; pointer-events: auto;
+  transform: translateX(0) scale(1);
+}
+.view.exit-left { transform: translateX(-18px) scale(0.985); }
+.view::-webkit-scrollbar { width: 5px; }
+.view::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 99px; }
+
+/* ── Home Layout ── */
+.home-scroll {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  overflow-y: auto; padding-bottom: 8px;
+}
+.home-scroll::-webkit-scrollbar { width: 0; }
+.uptime {
+  font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  font-size: 38px; font-weight: 700; letter-spacing: 2.5px;
+  font-variant-numeric: tabular-nums; margin-top: 2px;
+}
+.status-row {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 4px; font-size: 13px; color: var(--muted); font-weight: 500;
+}
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #8E8D96;
+  transition: background .3s var(--ease), box-shadow .3s var(--ease);
+}
+.status-dot.on { background: #4CAF50; box-shadow: 0 0 10px rgba(76,175,80,0.75); }
+.status-dot.busy { background: #FFB74D; box-shadow: 0 0 10px rgba(255,183,77,0.75); }
+
+/* ── Connect Orb ── */
+.orb-wrap {
+  position: relative; width: 196px; height: 196px;
+  margin: 14px 0 12px; cursor: pointer;
+  display: grid; place-items: center;
+  transition: transform .2s var(--ease);
+}
+.orb-wrap:hover { transform: scale(1.025); }
+.orb-wrap:active { transform: scale(0.935); }
+#orb-canvas { width: 196px; height: 196px; display: block; }
+
+/* ── Metrics & Sparkline ── */
+.metrics-area {
+  width: 100%; min-height: 62px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.metrics-grid {
+  width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+}
+.metric-tile {
+  border-radius: 15px; padding: 9px 6px; text-align: center;
+}
+.metric-val { font-weight: 700; font-size: 13px; font-variant-numeric: tabular-nums; }
+.metric-lbl { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.sparkline-wrap { width: 100%; height: 26px; margin-top: 8px; }
+.idle-hint { font-size: 13px; color: var(--muted); text-align: center; }
+.err-hint { font-size: 11.5px; color: #E55353; margin-top: 5px; text-align: center; max-width: 95%; }
+
+/* ── Channel Card ── */
+.card { width: 100%; border-radius: 20px; padding: 14px 16px; margin-top: 10px; }
+.card-head {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+}
+.card-title { font-weight: 650; font-size: 13.5px; flex: 1; }
+.card-sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.mini-circle {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(255,255,255,0.06); display: grid; place-items: center;
+  color: var(--muted); cursor: pointer; flex-shrink: 0;
+  transition: background .2s, color .2s, transform .26s var(--ease);
+}
+.mini-circle:hover { background: rgba(255,255,255,0.12); color: var(--text); }
+.chevron.open { transform: rotate(180deg); }
+.collapse-body {
+  display: grid; grid-template-rows: 0fr; opacity: 0;
+  transition: grid-template-rows .28s var(--ease), opacity .22s var(--ease), margin-top .26s var(--ease);
+}
+.collapse-body.open { grid-template-rows: 1fr; opacity: 1; margin-top: 12px; }
+.collapse-inner { overflow: hidden; display: flex; flex-direction: column; gap: 9px; }
+.feat { display: flex; align-items: center; gap: 9px; font-size: 12.2px; color: rgba(242,242,245,0.9); }
+.divider { height: 1px; background: rgba(255,255,255,0.07); margin: 3px 0; }
+
+/* ── Bottom Dock ── */
+.dock {
+  display: flex; gap: 10px; width: 100%; padding-top: 8px; flex-shrink: 0;
+}
+.dock-loc {
+  flex: 1; height: 56px; border-radius: 18px;
+  display: flex; align-items: center; gap: 12px; padding: 0 14px; cursor: pointer;
+}
+.dock-loc:active, .dock-paste:active { transform: scale(0.96); }
+.dock-paste {
+  width: 56px; height: 56px; border-radius: 18px;
+  display: grid; place-items: center; cursor: pointer; flex-shrink: 0;
+}
+.flag-badge {
+  width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
+  border: 1px solid rgba(255,255,255,0.18); overflow: hidden;
+  display: grid; place-items: center; font-size: 10px; font-weight: 700;
+  background: rgba(var(--primary-rgb), 0.22);
+}
+
+/* ── Controls, Chips, Switches ── */
+.row { display: flex; align-items: center; gap: 8px; width: 100%; }
+.chip-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 7px; width: 100%; }
+.chip {
+  min-height: 36px; border-radius: 12px; padding: 7px 6px;
+  display: grid; place-items: center; text-align: center;
+  font-size: 11.8px; font-weight: 500; cursor: pointer; color: var(--text);
+}
+.chip.selected { color: var(--secondary); font-weight: 650; }
+.chip:active { transform: scale(0.95); }
+.btn {
+  height: 38px; border-radius: 12px; padding: 0 14px; border: none;
+  font-family: inherit; font-size: 12.8px; font-weight: 600; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  transition: transform .16s var(--ease), opacity .2s, filter .2s;
+}
+.btn:active { transform: scale(0.96); }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:hover { filter: brightness(1.1); }
+.btn-ghost { background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid rgba(255,255,255,0.10); }
+.btn-ghost:hover { background: rgba(255,255,255,0.11); }
+.switch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.switch-txt { flex: 1; }
+.switch-title { font-weight: 600; font-size: 13px; }
+.switch-sub { font-size: 11.2px; color: var(--muted); margin-top: 1px; }
+.switch {
+  width: 42px; height: 24px; border-radius: 99px;
+  background: rgba(255,255,255,0.14); position: relative; cursor: pointer;
+  flex-shrink: 0; transition: background .24s var(--ease);
+}
+.switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 18px; height: 18px; border-radius: 50%; background: #fff;
+  transition: transform .24s var(--ease);
+}
+.switch.on { background: var(--primary); }
+.switch.on::after { transform: translateX(18px); }
+.field {
+  width: 100%; border-radius: 12px; padding: 9px 12px;
+  background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.11);
+  color: var(--text); font-family: inherit; font-size: 12.5px; outline: none;
+  user-select: text;
+}
+.field:focus { border-color: rgba(var(--primary-rgb), 0.65); }
+textarea.field { min-height: 76px; resize: vertical; font-family: Consolas, monospace; font-size: 12px; }
+.sec-lbl { font-size: 12px; font-weight: 650; color: var(--text); margin-top: 2px; }
+.palette-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 13px; cursor: pointer;
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+  transition: border-color .2s, background .2s;
+}
+.palette-item.selected {
+  background: rgba(var(--primary-rgb), 0.15);
+  border-color: rgba(var(--primary-rgb), 0.60);
+}
+.swatch { width: 20px; height: 20px; border-radius: 50%; flex-shrink: 0; }
+
+/* ── Live Customization Preview ── */
+.preview-box {
+  position: relative; width: 100%; height: 148px; border-radius: 18px;
+  overflow: hidden; background: var(--bg);
+  border: 1px solid rgba(255,255,255,0.11);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+  padding: 9px 12px;
+}
+#preview-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.preview-content {
+  position: relative; z-index: 1; width: 100%; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+}
+.preview-dock {
+  width: 100%; height: 32px; border-radius: 11px;
+  display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 11.5px; font-weight: 600;
+}
+
+/* ── Diagnostics & Logs ── */
+.diag-step { display: flex; gap: 9px; align-items: flex-start; font-size: 12.2px; }
+.log-box {
+  flex: 1; min-height: 170px; border-radius: 16px; padding: 10px 12px;
+  background: rgba(0,0,0,0.36); border: 1px solid rgba(255,255,255,0.07);
+  font-family: Consolas, monospace; font-size: 11.2px; color: #C9CBD4;
+  overflow-y: auto; user-select: text; white-space: pre-wrap; word-break: break-word;
+}
+.toast {
+  position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(20px);
+  padding: 9px 16px; border-radius: 13px;
+  background: rgba(20, 20, 26, 0.96); border: 1px solid rgba(255,255,255,0.14);
+  font-size: 12.5px; font-weight: 500; opacity: 0; pointer-events: none; z-index: 50;
+  transition: opacity .24s var(--ease), transform .24s var(--ease);
+  box-shadow: 0 10px 28px rgba(0,0,0,0.55); max-width: 90%; text-align: center;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.update-banner {
+  width: 100%; border-radius: 15px; padding: 10px 13px; margin-bottom: 8px;
+  display: none; align-items: center; gap: 10px; cursor: pointer;
+}
+.update-banner.show { display: flex; }
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+
+<div class="app">
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div id="back-btn" class="icon-btn glass" style="display:none" title="Назад" onclick="goHome()">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+    </div>
+
+    <div class="drag-zone" onmousedown="if(event.button===0) send('drag')">
+      <svg id="brand-logo" width="26" height="26" viewBox="0 0 32 32">
+        <path d="M16 2L28 7L26.5 21C25.6 25.8 21.1 29 16 31C10.9 29 6.4 25.8 5.5 21L4 7L16 2Z" fill="#171014" stroke="var(--primary)" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M16 9.5L21.5 16L16 22.8L10.5 16Z" fill="var(--secondary)"/>
+      </svg>
+      <div id="home-title-box" style="display:flex;align-items:baseline;gap:7px">
+        <span class="brand-title">CRIMSON</span>
+        <span id="ver-label" class="brand-ver">v1.3.0</span>
+      </div>
+      <div id="sub-title" class="nav-title" style="display:none">Настройки</div>
+    </div>
+
+    <div id="home-actions" class="top-actions">
+      <div class="icon-btn glass" title="Маршрутизация (Steam / Deadlock)" onclick="openView('routing')">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
+      </div>
+      <div class="icon-btn glass" title="Диагностика и логи" onclick="openView('diagnostics')">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+      </div>
+      <div class="icon-btn glass" title="Настройки" onclick="openView('settings')">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span id="upd-dot" class="badge-dot"></span>
+      </div>
+    </div>
+
+    <div class="top-actions" style="margin-left:2px">
+      <div class="icon-btn win-btn" title="Свернуть" onclick="send('minimize')">
+        <svg width="12" height="12" viewBox="0 0 12 12"><line x1="2" y1="6" x2="10" y2="6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
+      <div class="icon-btn win-btn win-close" title="Закрыть (в трей)" onclick="send('close')">
+        <svg width="11" height="11" viewBox="0 0 12 12"><path d="M2.5 2.5L9.5 9.5M9.5 2.5L2.5 9.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Views -->
+  <div class="viewport">
+    <!-- HOME -->
+    <div id="view-home" class="view active">
+      <div class="home-scroll">
+        <div id="upd-banner" class="update-banner glass selected" onclick="openUpdateUrl()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <div style="flex:1">
+            <div id="upd-banner-title" style="font-weight:700;font-size:12.5px">Доступно обновление</div>
+            <div style="font-size:11px;color:var(--muted)">Нажмите для загрузки с GitHub Releases</div>
+          </div>
+        </div>
+
+        <div id="uptime" class="uptime">00:00:00</div>
+        <div class="status-row">
+          <span id="status-dot" class="status-dot"></span>
+          <span id="status-text">Отключено</span>
+        </div>
+
+        <div class="orb-wrap" onclick="toggleConnect()">
+          <canvas id="orb-canvas" width="392" height="392"></canvas>
+        </div>
+
+        <div class="metrics-area">
+          <div id="metrics-connected" style="width:100%;display:none">
+            <div class="metrics-grid">
+              <div class="metric-tile glass">
+                <div id="m-down" class="metric-val" style="color:var(--secondary)">0.0 Мб/с</div>
+                <div class="metric-lbl">↓ Загрузка</div>
+              </div>
+              <div class="metric-tile glass">
+                <div id="m-up" class="metric-val" style="color:var(--tertiary)">0.0 Мб/с</div>
+                <div class="metric-lbl">↑ Отдача</div>
+              </div>
+              <div class="metric-tile glass">
+                <div id="m-ping" class="metric-val">—</div>
+                <div class="metric-lbl">Пинг</div>
+              </div>
+            </div>
+            <div id="spark-wrap" class="sparkline-wrap">
+              <svg id="spark-svg" width="100%" height="26" preserveAspectRatio="none"></svg>
+            </div>
+          </div>
+          <div id="metrics-idle">
+            <div id="idle-hint" class="idle-hint">Нажмите для подключения</div>
+            <div id="err-hint" class="err-hint"></div>
+          </div>
+        </div>
+
+        <!-- Channel Card -->
+        <div class="card glass">
+          <div class="card-head" onclick="toggleHomeCard()">
+            <div class="card-title">Канал CRIMSON · Безлимит ∞</div>
+            <div class="mini-circle" title="Проверить IP и канал" onclick="event.stopPropagation(); quickCheck()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            </div>
+            <div class="mini-circle">
+              <svg id="home-chev" class="chevron open" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+            </div>
+          </div>
+          <div id="home-card-body" class="collapse-body open">
+            <div class="collapse-inner">
+              <div class="feat"><span style="color:#FFB74D">⚡</span> Без рекламы на YouTube и сайтах (AdGuard 480k)</div>
+              <div class="feat"><span style="color:#66BB6A">🎮</span> <span id="steam-badge">Steam и Deadlock идут напрямую (без разрывов)</span></div>
+              <div class="feat"><span style="color:var(--secondary)">🛡</span> Чистый Wintun TUN · без системного прокси</div>
+              <div class="divider"></div>
+              <div class="feat" style="color:var(--muted)"><span>🌐</span> <span id="ip-label">Нажмите ↻ для проверки IP</span></div>
+              <div class="feat" style="color:var(--muted)"><span>📊</span> <span id="traffic-label">Трафик: сегодня 0 МБ · месяц 0 МБ</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Dock -->
+      <div class="dock">
+        <div class="dock-loc glass" onclick="openView('locations')">
+          <div id="dock-flag" class="flag-badge"></div>
+          <div style="flex:1;min-width:0">
+            <div id="dock-name" style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Добавьте ключ</div>
+            <div id="dock-sub" style="font-size:11px;color:var(--muted)">AmneziaWG · Wintun TUN</div>
+          </div>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </div>
+        <div class="dock-paste glass" title="Вставить ключ из буфера (crimson://, awg://, .conf)" onclick="pasteFromClipboard()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOCATIONS -->
+    <div id="view-locations" class="view">
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn btn-primary" style="flex:1" onclick="pasteFromClipboard()">📋 Из буфера</button>
+        <button class="btn btn-ghost" style="flex:1" onclick="send('import_file')">📄 Открыть .conf</button>
+      </div>
+      <div id="locations-list" style="display:flex;flex-direction:column;gap:9px"></div>
+    </div>
+
+    <!-- ROUTING -->
+    <div id="view-routing" class="view" style="gap:10px">
+      <div class="card glass" style="margin-top:0;display:flex;flex-direction:column;gap:14px">
+        <div class="switch-row">
+          <div class="switch-txt">
+            <div class="switch-title">🎮 Steam и Deadlock напрямую</div>
+            <div class="switch-sub">Все серверы Valve (AS32590) минуют VPN — минимальный пинг и никаких разрывов при вкл/выкл VPN</div>
+          </div>
+          <div id="sw-steam" class="switch on" onclick="togglePref('bypassSteam')"></div>
+        </div>
+        <div class="divider"></div>
+        <div class="switch-row">
+          <div class="switch-txt">
+            <div class="switch-title">🏦 РФ-банки, маркеты и Госуслуги</div>
+            <div class="switch-sub">Сбер, Т-Банк, Альфа, ВТБ, Ozon, WB, Яндекс, VK — напрямую</div>
+          </div>
+          <div id="sw-ru" class="switch" onclick="togglePref('bypassRu')"></div>
+        </div>
+        <div class="divider"></div>
+        <div class="switch-row">
+          <div class="switch-txt">
+            <div class="switch-title">🏠 Локальная сеть (LAN)</div>
+            <div class="switch-sub">Доступ к роутеру и домашним устройствам (192.168.x.x)</div>
+          </div>
+          <div id="sw-lan" class="switch on" onclick="togglePref('bypassLan')"></div>
+        </div>
+      </div>
+
+      <div class="card glass" style="margin-top:0;display:flex;flex-direction:column;gap:8px">
+        <div class="sec-lbl">Свои домены и подсети в обход VPN</div>
+        <div class="card-sub">По одному на строку или через запятую (например: rutracker.org, 192.168.1.0/24)</div>
+        <textarea id="custom-bypass" class="field" placeholder="example.ru&#10;1.2.3.4/32" onchange="saveCustomBypass()"></textarea>
+        <div class="card-sub">Изменения применяются при следующем подключении.</div>
+      </div>
+    </div>
+
+    <!-- DIAGNOSTICS -->
+    <div id="view-diagnostics" class="view" style="gap:10px">
+      <div class="card glass" style="margin-top:0;display:flex;flex-direction:column;gap:10px">
+        <div class="row">
+          <div class="card-title">Проверка соединения</div>
+          <button id="diag-btn" class="btn btn-primary" style="height:32px;padding:0 12px" onclick="runDiag()">Проверить</button>
+          <button class="btn btn-ghost" style="height:32px;padding:0 10px" title="Скопировать отчёт" onclick="copyDiag()">📋</button>
+        </div>
+        <div id="diag-steps" style="display:flex;flex-direction:column;gap:8px">
+          <div class="card-sub">Нажмите «Проверить» для диагностики канала, IP и AdGuard.</div>
+        </div>
+      </div>
+      <div class="sec-lbl" style="padding-left:2px">Журнал ядра CRIMSON</div>
+      <div id="log-box" class="log-box">Ожидание запуска туннеля…</div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="view-settings" class="view" style="gap:10px">
+      <!-- Updates -->
+      <div class="card glass" style="margin-top:0">
+        <div class="card-head" onclick="toggleSec('sec-upd')">
+          <div style="flex:1"><div class="card-title">Обновления CRIMSON</div><div id="upd-sub" class="card-sub">Версия 1.3.0 · GitHub Releases</div></div>
+          <div class="mini-circle"><svg id="chev-sec-upd" class="chevron open" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg></div>
+        </div>
+        <div id="sec-upd" class="collapse-body open">
+          <div class="collapse-inner">
+            <div id="upd-status" class="card-sub">Нажмите «Проверить» для поиска новых версий.</div>
+            <div class="row">
+              <button class="btn btn-primary" style="flex:1" onclick="send('check_update')">Проверить</button>
+              <button class="btn btn-ghost" style="flex:1" onclick="send('open_url',{url:'https://github.com/somnnus0/crimson/releases'})">GitHub</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Customization + LIVE PREVIEW -->
+      <div class="card glass" style="margin-top:0">
+        <div class="card-head" onclick="toggleSec('sec-theme')">
+          <div style="flex:1"><div class="card-title">Темы, свечение и фон</div><div class="card-sub">Живое превью: палитры, AMOLED, стекло, снежинки</div></div>
+          <div class="mini-circle"><svg id="chev-sec-theme" class="chevron open" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg></div>
+        </div>
+        <div id="sec-theme" class="collapse-body open">
+          <div class="collapse-inner">
+            <div class="preview-box">
+              <canvas id="preview-canvas" width="360" height="148"></canvas>
+              <div class="preview-content">
+                <span style="font-size:10.5px;color:var(--muted)">Превью в реальном времени</span>
+                <canvas id="preview-orb" width="128" height="128" style="width:64px;height:64px"></canvas>
+                <div class="preview-dock glass">
+                  <div class="flag-badge" style="width:18px;height:18px;border:none" id="prev-flag"></div>
+                  <span style="flex:1">Финляндия · Wintun</span>
+                  <span style="color:var(--muted)">›</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="palette-list" style="display:flex;flex-direction:column;gap:6px"></div>
+
+            <div class="divider"></div>
+            <div class="sec-lbl">Стиль поверхностей</div>
+            <div class="chip-row" id="grp-glass">
+              <div class="chip glass" data-val="liquid" onclick="setVis('glassStyle','liquid')">Жидкое</div>
+              <div class="chip glass" data-val="frosted" onclick="setVis('glassStyle','frosted')">Матовое</div>
+              <div class="chip glass" data-val="flat" onclick="setVis('glassStyle','flat')">Плоский</div>
+            </div>
+
+            <div class="sec-lbl">Интенсивность свечения (Glow)</div>
+            <div class="chip-row" id="grp-glow">
+              <div class="chip glass" data-val="0" onclick="setVis('glowLevel',0)">Выкл</div>
+              <div class="chip glass" data-val="1" onclick="setVis('glowLevel',1)">Мягкое</div>
+              <div class="chip glass" data-val="2" onclick="setVis('glowLevel',2)">Яркое</div>
+              <div class="chip glass" data-val="3" onclick="setVis('glowLevel',3)">Неон</div>
+            </div>
+
+            <div class="sec-lbl">Стиль кнопки подключения</div>
+            <div class="chip-row" id="grp-orb">
+              <div class="chip glass" data-val="lens" onclick="setVis('orbStyle','lens')">Линза</div>
+              <div class="chip glass" data-val="rings" onclick="setVis('orbStyle','rings')">Кольца</div>
+              <div class="chip glass" data-val="neon" onclick="setVis('orbStyle','neon')">Неон</div>
+            </div>
+
+            <div class="switch-row">
+              <div class="switch-txt">
+                <div class="switch-title">Умный AMOLED (True Black)</div>
+                <div class="switch-sub">Тёмный фон становится #000000 с сохранением стекла и акцентов</div>
+              </div>
+              <div id="sw-amoled" class="switch" onclick="togglePref('amoledBlack')"></div>
+            </div>
+
+            <div class="sec-lbl">Стиль фона</div>
+            <div class="chip-row" id="grp-bg">
+              <div class="chip glass" data-val="clean" onclick="setVis('bgStyle','clean')">Чистый</div>
+              <div class="chip glass" data-val="halo" onclick="setVis('bgStyle','halo')">Ореол</div>
+              <div class="chip glass" data-val="aurora" onclick="setVis('bgStyle','aurora')">Сияние</div>
+            </div>
+
+            <div class="sec-lbl">Эффект на фоне</div>
+            <div class="chip-row" id="grp-ptype">
+              <div class="chip glass" data-val="sparks" onclick="setParticleType('sparks')">Искры</div>
+              <div class="chip glass" data-val="snow" onclick="setParticleType('snow')">❄ Снежинки</div>
+            </div>
+
+            <div class="sec-lbl">Режим частиц</div>
+            <div class="chip-row" id="grp-pmode">
+              <div class="chip glass" data-val="off" onclick="setVis('particleMode','off')">Выкл</div>
+              <div class="chip glass" data-val="static" onclick="setVis('particleMode','static')">Статика</div>
+              <div class="chip glass" data-val="moving" onclick="setVis('particleMode','moving')">Движение</div>
+            </div>
+
+            <div class="sec-lbl">Плотность</div>
+            <div class="chip-row" id="grp-pdens">
+              <div class="chip glass" data-val="0" onclick="setVis('particleDensity',0)">Мало</div>
+              <div class="chip glass" data-val="1" onclick="setVis('particleDensity',1)">Средне</div>
+              <div class="chip glass" data-val="2" onclick="setVis('particleDensity',2)">Много</div>
+            </div>
+
+            <div class="sec-lbl">Скорость</div>
+            <div class="chip-row" id="grp-pspd">
+              <div class="chip glass" data-val="0" onclick="setVis('particleSpeed',0)">Плавно</div>
+              <div class="chip glass" data-val="1" onclick="setVis('particleSpeed',1)">Средне</div>
+              <div class="chip glass" data-val="2" onclick="setVis('particleSpeed',2)">Быстро</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Network: DNS, MTU, Autostart -->
+      <div class="card glass" style="margin-top:0">
+        <div class="card-head" onclick="toggleSec('sec-net')">
+          <div style="flex:1"><div class="card-title">Сеть, DNS и система</div><div class="card-sub">AdGuard Home, MTU 1360, автозапуск и трей</div></div>
+          <div class="mini-circle"><svg id="chev-sec-net" class="chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg></div>
+        </div>
+        <div id="sec-net" class="collapse-body">
+          <div class="collapse-inner">
+            <div class="sec-lbl">DNS-сервер</div>
+            <div class="chip-row" id="grp-dns">
+              <div class="chip glass" data-val="10.88.0.1" onclick="setPref('dns','10.88.0.1')">AdGuard</div>
+              <div class="chip glass" data-val="1.1.1.1" onclick="setPref('dns','1.1.1.1')">Cloudflare</div>
+              <div class="chip glass" data-val="9.9.9.9" onclick="setPref('dns','9.9.9.9')">Quad9</div>
+            </div>
+            <div class="sec-lbl">Размер пакета MTU</div>
+            <div class="chip-row" id="grp-mtu">
+              <div class="chip glass" data-val="1280" onclick="setPref('mtu',1280)">1280</div>
+              <div class="chip glass" data-val="1360" onclick="setPref('mtu',1360)">1360</div>
+              <div class="chip glass" data-val="1420" onclick="setPref('mtu',1420)">1420</div>
+            </div>
+            <div class="divider"></div>
+            <div class="switch-row">
+              <div class="switch-txt"><div class="switch-title">Запуск вместе с Windows</div><div class="switch-sub">Открывать CRIMSON при старте системы</div></div>
+              <div id="sw-autostart" class="switch" onclick="toggleAutostart()"></div>
+            </div>
+            <div class="switch-row">
+              <div class="switch-txt"><div class="switch-title">Автоподключение при запуске</div><div class="switch-sub">Сразу поднимать туннель после старта</div></div>
+              <div id="sw-autoconnect" class="switch" onclick="togglePref('autoConnect')"></div>
+            </div>
+            <div class="switch-row">
+              <div class="switch-txt"><div class="switch-title">Сворачивать в трей при закрытии</div><div class="switch-sub">Туннель продолжит работать в фоне</div></div>
+              <div id="sw-tray" class="switch on" onclick="togglePref('minimizeToTray')"></div>
+            </div>
+            <div class="divider"></div>
+            <div class="row">
+              <button class="btn btn-ghost" style="flex:1" onclick="resetTraffic()">Сбросить трафик</button>
+              <button class="btn btn-ghost" style="flex:1;color:#E55353" onclick="send('exit')">Выйти полностью</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card glass" style="margin-top:0;cursor:pointer" onclick="send('open_url',{url:'https://t.me/fi_panel_42_bot'})">
+        <div class="row">
+          <div style="flex:1"><div class="card-title">Telegram-бот @fi_panel_42_bot</div><div class="card-sub">Ключи, статус сервера, трафик и продление</div></div>
+          <span style="color:var(--muted)">›</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const THEMES = [
+  { id:'crimson',  title:'CRIMSON',       primary:'#C41E30', prgb:'196,30,48',   sec:'#DF384A', srgb:'223,56,74',   bg:'#0A090B' },
+  { id:'ash',      title:'Пепел (Серый)', primary:'#A8AFBD', prgb:'168,175,189', sec:'#C7CDD9', srgb:'199,205,217', bg:'#0B0C0E' },
+  { id:'slate',    title:'Сталь',         primary:'#7B93B2', prgb:'123,147,178', sec:'#9CB4D4', srgb:'156,180,212', bg:'#090B0E' },
+  { id:'ruby',     title:'Рубин',         primary:'#AD2048', prgb:'173,32,72',   sec:'#D43F6A', srgb:'212,63,106',  bg:'#0B080A' },
+  { id:'amethyst', title:'Аметист',       primary:'#8A63D2', prgb:'138,99,210',  sec:'#A786E6', srgb:'167,134,230', bg:'#0A090D' },
+];
+
+const state = {
+  version: '1.3.0',
+  vpnState: 'disconnected',
+  connectedSince: 0,
+  autostart: false,
+  visible: true,
+  currentView: 'home',
+  homeCardOpen: true,
+  profiles: [],
+  activeId: null,
+  themeId: 'crimson',
+  amoledBlack: false,
+  glassStyle: 'liquid',
+  glowLevel: 1,
+  orbStyle: 'lens',
+  bgStyle: 'halo',
+  particleMode: 'moving',
+  particleType: 'sparks',
+  particleDensity: 1,
+  particleSpeed: 1,
+  dns: '10.88.0.1',
+  mtu: 1360,
+  bypassSteam: true,
+  bypassRu: false,
+  bypassLan: true,
+  customBypass: '',
+  autoConnect: false,
+  minimizeToTray: true,
+  trafficDayKey: '',
+  trafficDayBytes: 0,
+  trafficMonthKey: '',
+  trafficMonthBytes: 0,
+  speedHistory: [],
+  logs: [],
+  updateUrl: 'https://github.com/somnnus0/crimson/releases/latest',
+  lastDiag: null,
+};
+
+const wv = window.chrome && window.chrome.webview;
+function send(action, extra = {}) {
+  if (wv) wv.postMessage({ action, ...extra });
+}
+
+function savePersistent() {
+  const dump = {
+    profiles: state.profiles, activeId: state.activeId,
+    themeId: state.themeId, amoledBlack: state.amoledBlack, glassStyle: state.glassStyle,
+    glowLevel: state.glowLevel, orbStyle: state.orbStyle, bgStyle: state.bgStyle,
+    particleMode: state.particleMode, particleType: state.particleType,
+    particleDensity: state.particleDensity, particleSpeed: state.particleSpeed,
+    dns: state.dns, mtu: state.mtu,
+    bypassSteam: state.bypassSteam, bypassRu: state.bypassRu, bypassLan: state.bypassLan,
+    customBypass: state.customBypass, autoConnect: state.autoConnect,
+    minimizeToTray: state.minimizeToTray,
+    trafficDayKey: state.trafficDayKey, trafficDayBytes: state.trafficDayBytes,
+    trafficMonthKey: state.trafficMonthKey, trafficMonthBytes: state.trafficMonthBytes,
+  };
+  send('save_state', { state: dump });
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+/* ── Flags SVG ── */
+function flagSvg(cc) {
+  const c = (cc || 'FI').toUpperCase();
+  if (c === 'FI') return `<svg viewBox="0 0 28 28" width="100%" height="100%"><rect width="28" height="28" fill="#fff"/><rect y="10.2" width="28" height="7.6" fill="#003580"/><rect x="7.8" width="7.6" height="28" fill="#003580"/></svg>`;
+  if (c === 'DE') return `<svg viewBox="0 0 28 28" width="100%" height="100%"><rect width="28" height="9.4" fill="#111"/><rect y="9.4" width="28" height="9.3" fill="#DD0000"/><rect y="18.7" width="28" height="9.3" fill="#FFCE00"/></svg>`;
+  if (c === 'NL') return `<svg viewBox="0 0 28 28" width="100%" height="100%"><rect width="28" height="9.4" fill="#AE1C28"/><rect y="9.4" width="28" height="9.3" fill="#fff"/><rect y="18.7" width="28" height="9.3" fill="#21468B"/></svg>`;
+  return `<span>${c.slice(0,2)}</span>`;
+}
+
+/* ── Views Navigation ── */
+const VIEW_TITLES = { locations:'Локации и ключи', routing:'Маршрутизация', diagnostics:'Диагностика и логи', settings:'Настройки' };
+function openView(name) {
+  if (state.currentView === name) return;
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active', 'exit-left'));
+  document.getElementById('view-home').classList.add('exit-left');
+  document.getElementById('view-' + name).classList.add('active');
+  state.currentView = name;
+  document.getElementById('back-btn').style.display = 'grid';
+  document.getElementById('brand-logo').style.display = 'none';
+  document.getElementById('home-title-box').style.display = 'none';
+  document.getElementById('home-actions').style.display = 'none';
+  const st = document.getElementById('sub-title');
+  st.textContent = VIEW_TITLES[name] || '';
+  st.style.display = 'block';
+  if (name === 'locations') renderLocations();
+  if (name === 'settings') drawPreviewOrb();
+}
+function goHome() {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active', 'exit-left'));
+  document.getElementById('view-home').classList.add('active');
+  state.currentView = 'home';
+  document.getElementById('back-btn').style.display = 'none';
+  document.getElementById('brand-logo').style.display = 'block';
+  document.getElementById('home-title-box').style.display = 'flex';
+  document.getElementById('home-actions').style.display = 'flex';
+  document.getElementById('sub-title').style.display = 'none';
+}
+
+function toggleHomeCard() {
+  state.homeCardOpen = !state.homeCardOpen;
+  document.getElementById('home-card-body').classList.toggle('open', state.homeCardOpen);
+  document.getElementById('home-chev').classList.toggle('open', state.homeCardOpen);
+}
+function toggleSec(id) {
+  const b = document.getElementById(id);
+  const c = document.getElementById('chev-' + id);
+  const open = !b.classList.contains('open');
+  b.classList.toggle('open', open);
+  c.classList.toggle('open', open);
+}
+
+/* ── Key Parsing (crimson://, awg://, .conf) ── */
+function guessCC(name) {
+  const s = (name || '').toLowerCase();
+  if (s.includes('фин') || s.includes('fi')) return 'FI';
+  if (s.includes('герм') || s.includes('de')) return 'DE';
+  if (s.includes('нидер') || s.includes('nl')) return 'NL';
+  return 'FI';
+}
+function cleanName(raw) {
+  return (raw || 'Финляндия').replace(/🇫🇮|🇩🇪|🇳🇱|\(БС\)/g, '').trim() || 'Финляндия';
+}
+function parseAwgUri(raw) {
+  if (!/^awg:\/\//i.test(raw)) return null;
+  try {
+    const u = new URL(raw.replace(/^awg:\/\//i, 'http://'));
+    const priv = decodeURIComponent(u.username || '');
+    const endpoint = u.host;
+    const q = u.searchParams;
+    const pub = q.get('publickey') || q.get('pub') || '';
+    if (!priv || !pub || !endpoint) return null;
+    const name = cleanName(decodeURIComponent((u.hash || '').replace(/^#/, '')) || 'Финляндия');
+    const p = {
+      id: 'awg_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
+      name, countryCode: guessCC(name),
+      privateKey: priv, publicKey: pub,
+      presharedKey: q.get('presharedkey') || q.get('psk') || '',
+      endpoint,
+      address: q.get('address') || '10.88.0.3/32',
+    };
+    ['jc','jmin','jmax','s1','s2','s3','s4','h1','h2','h3','h4'].forEach(k => {
+      if (q.get(k)) p[k] = q.get(k);
+    });
+    return p;
+  } catch { return null; }
+}
+function parseConfText(raw, fallbackName = 'Финляндия') {
+  if (!raw.includes('[Interface]') || !raw.includes('[Peer]')) return null;
+  const vals = {};
+  raw.split(/\r?\n/).forEach(l => {
+    const s = l.trim();
+    if (!s || s.startsWith('#') || s.startsWith('[')) return;
+    const idx = s.indexOf('=');
+    if (idx > 0) vals[s.slice(0, idx).trim().toLowerCase()] = s.slice(idx + 1).trim();
+  });
+  if (!vals.privatekey || !vals.publickey || !vals.endpoint) return null;
+  const name = cleanName(fallbackName);
+  const p = {
+    id: 'awg_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
+    name, countryCode: guessCC(name),
+    privateKey: vals.privatekey, publicKey: vals.publickey,
+    presharedKey: vals.presharedkey || '',
+    endpoint: vals.endpoint,
+    address: (vals.address || '10.88.0.3/32').split(',')[0].trim(),
+  };
+  ['jc','jmin','jmax','s1','s2','s3','s4','h1','h2','h3','h4'].forEach(k => {
+    if (vals[k]) p[k] = vals[k];
+  });
+  return p;
+}
+function parseAnyKey(raw, fallbackName) {
+  const t = (raw || '').trim();
+  if (/^crimson:\/\//i.test(t)) {
+    try {
+      let b64 = t.slice('crimson://'.length).trim().replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const obj = JSON.parse(new TextDecoder().decode(bytes));
+      if (obj.awg) {
+        const p = parseAwgUri(obj.awg);
+        if (p) {
+          if (obj.name) p.name = cleanName(obj.name);
+          if (obj.cc) p.countryCode = obj.cc.toUpperCase();
+          return p;
+        }
+      }
+    } catch {}
+  }
+  return parseAwgUri(t) || parseConfText(t, fallbackName);
+}
+
+function upsertProfile(p) {
+  const existing = state.profiles.findIndex(x => x.endpoint === p.endpoint && x.publicKey === p.publicKey);
+  if (existing >= 0) {
+    p.id = state.profiles[existing].id;
+    state.profiles[existing] = p;
+  } else {
+    state.profiles.push(p);
+  }
+  state.activeId = p.id;
+  savePersistent();
+  renderAll();
+  toast(`Локация «${p.name}» добавлена`);
+}
+
+function activeProfile() {
+  return state.profiles.find(p => p.id === state.activeId) || state.profiles[0] || null;
+}
+
+function pasteFromClipboard() { send('paste_clipboard'); }
+
+/* ── Connect / Disconnect ── */
+function toggleConnect() {
+  if (state.vpnState === 'connected' || state.vpnState === 'connecting') {
+    send('disconnect');
+    return;
+  }
+  const p = activeProfile();
+  if (!p) {
+    toast('Сначала вставьте ключ кнопкой 📋 справа внизу');
+    return;
+  }
+  document.getElementById('err-hint').textContent = '';
+  send('connect', {
+    profile: p,
+    mtu: state.mtu,
+    dns: state.dns,
+    bypassSteam: state.bypassSteam,
+    bypassRu: state.bypassRu,
+    bypassLan: state.bypassLan,
+    customBypass: state.customBypass,
+  });
+}
+
+function quickCheck() {
+  runDiag();
+  if (state.vpnState !== 'connected') openView('diagnostics');
+  else toast('Проверяем IP и отклик…');
+}
+
+function runDiag() {
+  const p = activeProfile();
+  document.getElementById('diag-btn').textContent = '…';
+  send('diagnostics', { endpoint: p ? p.endpoint : '', dns: state.dns });
+}
+function copyDiag() {
+  const lines = [`CRIMSON Desktop v${state.version}`, `State: ${state.vpnState}`];
+  if (state.lastDiag && state.lastDiag.steps) {
+    state.lastDiag.steps.forEach(s => lines.push(`${s.ok ? 'OK' : 'FAIL'} ${s.title}: ${s.detail}`));
+  }
+  lines.push('--- LOGS ---', ...state.logs.slice(-40));
+  send('copy_text', { text: lines.join('\n') });
+  toast('Отчёт скопирован в буфер');
+}
+
+/* ── Theme & Customization ── */
+function getTheme() { return THEMES.find(t => t.id === state.themeId) || THEMES[0]; }
+function glowFactor() { return [0, 0.55, 0.95, 1.35][state.glowLevel] ?? 0.55; }
+
+function applyTheme() {
+  const th = getTheme();
+  const r = document.documentElement.style;
+  r.setProperty('--bg', state.amoledBlack ? '#000000' : th.bg);
+  r.setProperty('--primary', th.primary);
+  r.setProperty('--primary-rgb', th.prgb);
+  r.setProperty('--secondary', th.sec);
+  r.setProperty('--secondary-rgb', th.srgb);
+  r.setProperty('--glow-factor', glowFactor());
+  if (state.amoledBlack) {
+    r.setProperty('--glass-top', 'rgba(10,10,13,0.88)');
+    r.setProperty('--glass-bot', 'rgba(4,4,6,0.95)');
+  } else {
+    r.setProperty('--glass-top', 'rgba(22,22,27,0.84)');
+    r.setProperty('--glass-bot', 'rgba(12,12,16,0.92)');
+  }
+  document.body.classList.remove('style-liquid', 'style-frosted', 'style-flat');
+  document.body.classList.add('style-' + state.glassStyle);
+  syncControls();
+  drawOrb();
+  drawPreviewOrb();
+}
+
+function setVis(k, v) { state[k] = v; savePersistent(); applyTheme(); }
+function setParticleType(t) {
+  state.particleType = t;
+  if (t === 'snow' && state.particleMode === 'off') state.particleMode = 'moving';
+  savePersistent();
+  applyTheme();
+}
+function setPref(k, v) { state[k] = v; savePersistent(); renderAll(); }
+function togglePref(k) { state[k] = !state[k]; savePersistent(); applyTheme(); renderAll(); }
+function toggleAutostart() {
+  state.autostart = !state.autostart;
+  send('set_autostart', { enabled: state.autostart });
+  syncControls();
+}
+function saveCustomBypass() {
+  state.customBypass = document.getElementById('custom-bypass').value;
+  savePersistent();
+}
+function resetTraffic() {
+  state.trafficDayBytes = 0; state.trafficMonthBytes = 0;
+  savePersistent(); renderTraffic();
+  toast('Счётчик трафика сброшен');
+}
+
+function setChipGroup(id, val) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.querySelectorAll('.chip').forEach(c => c.classList.toggle('selected', String(c.dataset.val) === String(val)));
+}
+
+function syncControls() {
+  // Palettes
+  const pl = document.getElementById('palette-list');
+  pl.innerHTML = THEMES.map(t => `
+    <div class="palette-item ${t.id === state.themeId ? 'selected' : ''}" onclick="setVis('themeId','${t.id}')">
+      <div class="swatch" style="background:${t.bg};border:2.5px solid ${t.primary}"></div>
+      <div style="flex:1;font-weight:${t.id === state.themeId ? '700' : '500'}">${t.title}</div>
+      ${t.id === state.themeId ? `<span style="color:var(--secondary)">✓</span>` : ''}
+    </div>`).join('');
+
+  setChipGroup('grp-glass', state.glassStyle);
+  setChipGroup('grp-glow', state.glowLevel);
+  setChipGroup('grp-orb', state.orbStyle);
+  setChipGroup('grp-bg', state.bgStyle);
+  setChipGroup('grp-ptype', state.particleType);
+  setChipGroup('grp-pmode', state.particleMode);
+  setChipGroup('grp-pdens', state.particleDensity);
+  setChipGroup('grp-pspd', state.particleSpeed);
+  setChipGroup('grp-dns', state.dns);
+  setChipGroup('grp-mtu', state.mtu);
+
+  document.getElementById('sw-amoled').classList.toggle('on', state.amoledBlack);
+  document.getElementById('sw-steam').classList.toggle('on', state.bypassSteam);
+  document.getElementById('sw-ru').classList.toggle('on', state.bypassRu);
+  document.getElementById('sw-lan').classList.toggle('on', state.bypassLan);
+  document.getElementById('sw-autostart').classList.toggle('on', state.autostart);
+  document.getElementById('sw-autoconnect').classList.toggle('on', state.autoConnect);
+  document.getElementById('sw-tray').classList.toggle('on', state.minimizeToTray);
+  document.getElementById('custom-bypass').value = state.customBypass || '';
+  document.getElementById('prev-flag').innerHTML = flagSvg('FI');
+}
+
+function renderLocations() {
+  const box = document.getElementById('locations-list');
+  if (!state.profiles.length) {
+    box.innerHTML = `<div class="card glass" style="text-align:center;color:var(--muted)">Ключей пока нет. Скопируйте <code>awg://</code> или <code>crimson://</code> из бота и нажмите «Из буфера».</div>`;
+    return;
+  }
+  box.innerHTML = state.profiles.map(p => {
+    const sel = p.id === state.activeId;
+    return `<div class="card glass ${sel ? 'selected' : ''}" style="margin-top:0;display:flex;align-items:center;gap:12px;cursor:pointer" onclick="selectLoc('${p.id}')">
+      <div class="flag-badge">${flagSvg(p.countryCode)}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;color:${sel ? 'var(--secondary)' : 'var(--text)'}">${sel ? '✓ ' : ''}${p.name}</div>
+        <div style="font-size:11px;color:var(--muted)">AmneziaWG · MTU ${state.mtu}</div>
+      </div>
+      <div class="mini-circle" title="Удалить" onclick="event.stopPropagation();deleteLoc('${p.id}')">✕</div>
+    </div>`;
+  }).join('');
+}
+function selectLoc(id) {
+  state.activeId = id;
+  savePersistent();
+  renderAll();
+  goHome();
+}
+function deleteLoc(id) {
+  state.profiles = state.profiles.filter(p => p.id !== id);
+  if (state.activeId === id) state.activeId = state.profiles[0]?.id || null;
+  savePersistent();
+  renderAll();
+  renderLocations();
+}
+
+function fmtBytes(b) {
+  const mb = b / (1024 * 1024);
+  return mb >= 1024 ? (mb / 1024).toFixed(2) + ' ГБ' : Math.round(mb) + ' МБ';
+}
+function fmtRate(bps) {
+  if (!bps || bps <= 0) return '0.0 Мб/с';
+  const mbps = bps * 0.000008;
+  return mbps < 1 ? Math.round(bps * 0.008) + ' Кб/с' : mbps.toFixed(1) + ' Мб/с';
+}
+function renderTraffic() {
+  document.getElementById('traffic-label').textContent =
+    `Трафик: сегодня ${fmtBytes(state.trafficDayBytes)} · месяц ${fmtBytes(state.trafficMonthBytes)}`;
+}
+
+function renderAll() {
+  const p = activeProfile();
+  document.getElementById('dock-flag').innerHTML = flagSvg(p ? p.countryCode : 'FI');
+  document.getElementById('dock-name').textContent = p ? p.name : 'Добавьте ключ';
+  document.getElementById('dock-sub').textContent = p ? `AmneziaWG · DNS ${state.dns}` : 'Нажмите 📋 чтобы вставить из буфера';
+  document.getElementById('steam-badge').textContent = state.bypassSteam
+    ? 'Steam и Deadlock идут напрямую (без разрывов)'
+    : 'Весь трафик идёт через финский туннель';
+
+  const dot = document.getElementById('status-dot');
+  const st = document.getElementById('status-text');
+  dot.className = 'status-dot' + (state.vpnState === 'connected' ? ' on' : state.vpnState === 'connecting' ? ' busy' : '');
+  if (state.vpnState === 'connected') {
+    st.textContent = `Подключено · ${p ? p.name : 'Финляндия'} (Wintun)`;
+    document.getElementById('metrics-connected').style.display = 'block';
+    document.getElementById('metrics-idle').style.display = 'none';
+  } else if (state.vpnState === 'connecting') {
+    st.textContent = `Подключение · ${p ? p.name : 'Финляндия'}…`;
+    document.getElementById('metrics-connected').style.display = 'none';
+    document.getElementById('metrics-idle').style.display = 'block';
+    document.getElementById('idle-hint').textContent = 'Поднимаем Wintun и маршруты…';
+  } else {
+    st.textContent = 'Отключено';
+    document.getElementById('metrics-connected').style.display = 'none';
+    document.getElementById('metrics-idle').style.display = 'block';
+    document.getElementById('idle-hint').textContent = 'Нажмите для подключения';
+  }
+  renderTraffic();
+  syncControls();
+}
+
+/* ── Sparkline SVG ── */
+function renderSparkline() {
+  const arr = state.speedHistory;
+  const svg = document.getElementById('spark-svg');
+  if (arr.length < 2) { svg.innerHTML = ''; return; }
+  const max = Math.max(1, ...arr);
+  const w = 360, h = 26;
+  const pts = arr.map((v, i) => [ (i / (arr.length - 1)) * w, h - (v / max) * (h - 5) - 2 ]);
+  const d = 'M' + pts.map(p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' L');
+  const fill = `${d} L${w},${h} L0,${h} Z`;
+  const th = getTheme();
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = `
+    <defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${th.primary}" stop-opacity="0.32"/><stop offset="100%" stop-color="${th.primary}" stop-opacity="0"/></linearGradient></defs>
+    <path d="${fill}" fill="url(#sg)"/>
+    <path d="${d}" fill="none" stroke="${th.sec}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
+/* ── Orb Canvas Renderer (Smooth state blend + Lens / Rings / Neon) ── */
+let orbBlend = 0, orbSpin = 0;
+function renderOrbToCanvas(canvas, blend, busy, spin) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, r = w * 0.36;
+  ctx.clearRect(0, 0, w, h);
+  const th = getTheme();
+  const glow = glowFactor();
+
+  // Outer glow
+  if (glow > 0.01) {
+    const a = Math.min(0.76, (0.14 + 0.30 * blend + (busy ? 0.14 : 0)) * glow);
+    const gr = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * (1.46 + 0.14 * blend));
+    gr.addColorStop(0, `rgba(${th.prgb},${a})`);
+    gr.addColorStop(0.55, `rgba(${th.prgb},${a * 0.28})`);
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.arc(cx, cy, r * 1.62, 0, Math.PI * 2); ctx.fill();
+  }
+
+  if (state.orbStyle === 'neon') {
+    ctx.fillStyle = 'rgba(11,8,11,0.88)';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = `rgba(${th.prgb},${(0.18 + 0.24 * blend) * glow})`;
+    ctx.lineWidth = w * 0.036;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = blend > 0.5 ? th.sec : th.primary;
+    ctx.lineWidth = w * (0.010 + 0.005 * blend);
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  } else if (state.orbStyle === 'rings') {
+    ctx.strokeStyle = blend > 0.5 ? `rgba(${th.prgb},0.34)` : 'rgba(255,255,255,0.09)';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, cy, r * 1.08, 0, Math.PI * 2); ctx.stroke();
+    const g = ctx.createRadialGradient(cx, cy - r * 0.25, 0, cx, cy, r * 1.2);
+    g.addColorStop(0, blend > 0.5 ? `rgba(${th.prgb},0.46)` : '#231A1E');
+    g.addColorStop(1, '#0B090C');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = blend > 0.5 ? th.sec : 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = w * 0.011;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  } else {
+    // Liquid Glass Lens
+    const g = ctx.createRadialGradient(cx, cy + r * 0.14, r * 0.05, cx, cy, r * 1.15);
+    g.addColorStop(0, `rgba(${th.prgb},${0.16 + 0.30 * blend})`);
+    g.addColorStop(0.65, `rgba(22,13,18,${0.86})`);
+    g.addColorStop(1, 'rgba(11,8,11,0.94)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+
+    // Specular lens sheen
+    ctx.save();
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.clip();
+    const sh = ctx.createRadialGradient(cx - r * 0.18, cy - r * 0.72, 0, cx - r * 0.18, cy - r * 0.72, r * 0.95);
+    sh.addColorStop(0, 'rgba(255,255,255,0.22)');
+    sh.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sh;
+    ctx.beginPath(); ctx.arc(cx - r * 0.18, cy - r * 0.72, r * 0.95, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    const rim = ctx.createLinearGradient(0, cy - r, 0, cy + r);
+    rim.addColorStop(0, blend > 0.5 ? 'rgba(255,255,255,0.62)' : 'rgba(255,255,255,0.34)');
+    rim.addColorStop(0.5, blend > 0.5 ? th.sec : 'rgba(255,255,255,0.08)');
+    rim.addColorStop(1, `rgba(${th.prgb},${0.22 + 0.25 * blend})`);
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = w * (0.008 + 0.004 * blend);
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  // Connecting arc
+  if (busy) {
+    ctx.strokeStyle = th.sec;
+    ctx.lineWidth = w * 0.015;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.09, spin, spin + Math.PI * 1.15);
+    ctx.stroke();
+  }
+
+  // Power Glyph
+  const gr = r * 0.30, sw = Math.max(5, r * 0.072);
+  ctx.strokeStyle = blend > 0.5 ? '#FFFFFF' : (busy ? th.sec : '#E6E4EA');
+  ctx.lineWidth = sw; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(cx, cy, gr, -0.92, Math.PI * 2 - 2.22);
+  ctx.stroke();
+  ctx.strokeStyle = blend > 0.5 ? th.sec : '#E6E4EA';
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - gr * 1.25);
+  ctx.lineTo(cx, cy - gr * 0.12);
+  ctx.stroke();
+}
+
+function drawOrb() {
+  renderOrbToCanvas(document.getElementById('orb-canvas'), orbBlend, state.vpnState === 'connecting', orbSpin);
+}
+function drawPreviewOrb() {
+  renderOrbToCanvas(document.getElementById('preview-orb'), 1, false, 0);
+}
+
+/* ── VSync Background + Snowflakes / Sparks Canvas Engine ── */
+const bgCanvas = document.getElementById('bg-canvas');
+const bgCtx = bgCanvas.getContext('2d');
+const prevCanvas = document.getElementById('preview-canvas');
+const prevCtx = prevCanvas.getContext('2d');
+let phase = 0, lastFrame = 0;
+
+function resizeBg() {
+  const dpr = window.devicePixelRatio || 1;
+  bgCanvas.width = Math.floor(window.innerWidth * dpr);
+  bgCanvas.height = Math.floor(window.innerHeight * dpr);
+  bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeBg);
+resizeBg();
+
+function drawBackdrop(ctx, w, h, t, isPreview) {
+  const th = getTheme();
+  const glow = glowFactor();
+  ctx.clearRect(0, 0, w, h);
+
+  if (glow > 0.01 && state.bgStyle !== 'clean') {
+    if (state.bgStyle === 'aurora') {
+      const g1 = ctx.createRadialGradient(w * 0.22, h * 0.20, 0, w * 0.22, h * 0.20, w * 0.92);
+      g1.addColorStop(0, `rgba(${th.prgb},${Math.min(0.30, 0.17 * glow)})`);
+      g1.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g1; ctx.fillRect(0, 0, w, h);
+      const g2 = ctx.createRadialGradient(w * 0.82, h * 0.56, 0, w * 0.82, h * 0.56, w * 0.85);
+      g2.addColorStop(0, `rgba(${th.srgb},${Math.min(0.22, 0.12 * glow)})`);
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g2; ctx.fillRect(0, 0, w, h);
+    } else {
+      const g = ctx.createRadialGradient(w * 0.50, h * 0.34, 0, w * 0.50, h * 0.34, w * 0.88);
+      g.addColorStop(0, `rgba(${th.prgb},${Math.min(0.30, 0.16 * glow)})`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    }
+  }
+
+  if (state.particleMode === 'off') return;
+  const baseCount = [16, 28, 44][state.particleDensity] ?? 28;
+  const count = isPreview ? Math.max(10, Math.floor(baseCount * 0.55)) : baseCount;
+  const isSnow = state.particleType === 'snow';
+  const tt = state.particleMode === 'moving' ? t : 0;
+
+  for (let i = 0; i < count; i++) {
+    const sx = ((i * 73 + 17) % 96 + 2) / 100;
+    const sy = ((i * 41 + 13) % 100) / 100;
+    const rate = 0.52 + (i % 5) * 0.20;
+    const alpha = (i % 4 === 0 ? 0.30 : i % 2 === 0 ? 0.19 : 0.12);
+
+    if (isSnow) {
+      const fy = (sy + tt * rate * 0.42) % 1;
+      const sway = Math.sin(tt * 4.2 * rate + i * 1.3) * (0.022 + (i % 3) * 0.006);
+      const x = ((sx + sway + 1) % 1) * w;
+      const y = fy * h;
+      const sz = (isPreview ? 0.65 : 1) * ([7.5, 5.2, 3.2, 1.9][i % 4]);
+      const a = Math.min(0.58, alpha * 1.65);
+      if (sz >= 4.2) {
+        const ang0 = tt * (1.2 + (i % 3) * 0.45) * (i % 2 === 0 ? 1 : -1) + i;
+        ctx.strokeStyle = `rgba(234,244,255,${a})`;
+        ctx.lineWidth = Math.max(1.0, sz * 0.14);
+        ctx.lineCap = 'round';
+        for (let arm = 0; arm < 3; arm++) {
+          const ang = ang0 + arm * 1.0471976;
+          const dx = Math.cos(ang) * sz, dy = Math.sin(ang) * sz;
+          ctx.beginPath(); ctx.moveTo(x - dx, y - dy); ctx.lineTo(x + dx, y + dy); ctx.stroke();
+        }
+        ctx.fillStyle = `rgba(234,244,255,${a * 0.26})`;
+        ctx.beginPath(); ctx.arc(x, y, sz * 1.3, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = `rgba(234,244,255,${a * 0.85})`;
+        ctx.beginPath(); ctx.arc(x, y, sz, 0, Math.PI * 2); ctx.fill();
+      }
+    } else {
+      const fy = (((sy - tt * rate * 0.35) % 1) + 1) % 1;
+      const fx = Math.min(0.99, Math.max(0.01, sx + Math.sin(tt * 6.28 * rate + i) * 0.018));
+      const rad = i % 5 === 0 ? 2.4 : i % 2 === 0 ? 1.6 : 1.15;
+      ctx.fillStyle = i % 6 === 0 ? `rgba(${th.prgb},${alpha * 1.2})` : `rgba(255,255,255,${alpha})`;
+      ctx.beginPath(); ctx.arc(fx * w, fy * h, rad, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+function tickFrame(now) {
+  if (state.visible) {
+    const dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0.016;
+    const spd = [0.50, 0.95, 1.65][state.particleSpeed] ?? 0.95;
+    if (state.particleMode === 'moving') phase = (phase + dt * 0.08 * spd) % 1000;
+
+    // Smooth orb state blend
+    const targetBlend = state.vpnState === 'connected' ? 1 : 0;
+    const diff = targetBlend - orbBlend;
+    let orbDirty = false;
+    if (Math.abs(diff) > 0.004) { orbBlend += diff * Math.min(1, dt * 8.5); orbDirty = true; }
+    else if (orbBlend !== targetBlend) { orbBlend = targetBlend; orbDirty = true; }
+    if (state.vpnState === 'connecting') { orbSpin = (orbSpin + dt * 5.2) % (Math.PI * 2); orbDirty = true; }
+    if (orbDirty) drawOrb();
+
+    drawBackdrop(bgCtx, window.innerWidth, window.innerHeight, phase, false);
+    if (state.currentView === 'settings') {
+      drawBackdrop(prevCtx, prevCanvas.width, prevCanvas.height, phase * 1.6, true);
+    }
+  }
+  lastFrame = now;
+  requestAnimationFrame(tickFrame);
+}
+requestAnimationFrame(tickFrame);
+
+/* ── Uptime ticker ── */
+setInterval(() => {
+  if (state.vpnState !== 'connected' || !state.connectedSince) {
+    document.getElementById('uptime').textContent = '00:00:00';
+    return;
+  }
+  const s = Math.max(0, Math.floor((Date.now() - state.connectedSince) / 1000));
+  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  document.getElementById('uptime').textContent = `${hh}:${mm}:${ss}`;
+}, 500);
+
+function openUpdateUrl() { send('open_url', { url: state.updateUrl }); }
+
+function appendLog(msg) {
+  const ts = new Date().toTimeString().slice(0, 8);
+  state.logs.push(`[${ts}] ${msg}`);
+  if (state.logs.length > 200) state.logs.shift();
+  const box = document.getElementById('log-box');
+  box.textContent = state.logs.join('\n');
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ── Receive Messages from C# Host ── */
+if (wv) {
+  wv.addEventListener('message', ev => {
+    const d = ev.data || {};
+    if (d.type === 'init') {
+      state.version = d.version || '1.3.0';
+      state.vpnState = d.vpnState || 'disconnected';
+      state.autostart = !!d.autostart;
+      document.getElementById('ver-label').textContent = 'v' + state.version;
+      document.getElementById('upd-sub').textContent = `Версия ${state.version} · GitHub Releases`;
+      if (d.savedState && typeof d.savedState === 'object') {
+        Object.assign(state, d.savedState);
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      const month = today.slice(0, 7);
+      if (state.trafficDayKey !== today) { state.trafficDayKey = today; state.trafficDayBytes = 0; }
+      if (state.trafficMonthKey !== month) { state.trafficMonthKey = month; state.trafficMonthBytes = 0; }
+      applyTheme();
+      renderAll();
+      setTimeout(() => send('check_update'), 1800);
+      if (state.autoConnect && state.vpnState === 'disconnected' && activeProfile()) {
+        setTimeout(toggleConnect, 700);
+      }
+    } else if (d.type === 'visibility') {
+      state.visible = !!d.visible;
+    } else if (d.type === 'tray_toggle') {
+      toggleConnect();
+    } else if (d.type === 'state') {
+      state.vpnState = d.state;
+      if (d.state === 'connected') {
+        state.connectedSince = d.since || Date.now();
+        state.speedHistory = [];
+        setTimeout(runDiag, 1200);
+      } else if (d.state === 'disconnected') {
+        state.connectedSince = 0;
+        state.speedHistory = [];
+        document.getElementById('ip-label').textContent = 'Нажмите ↻ для проверки IP';
+      }
+      renderAll();
+    } else if (d.type === 'stats') {
+      document.getElementById('m-down').textContent = fmtRate(d.down_bps);
+      document.getElementById('m-up').textContent = fmtRate(d.up_bps);
+      const pm = d.ping_ms;
+      const pel = document.getElementById('m-ping');
+      pel.textContent = pm > 0 ? pm + ' мс' : '—';
+      pel.style.color = pm > 0 && pm <= 60 ? '#66BB6A' : pm <= 140 ? '#FFB74D' : pm > 140 ? '#E55353' : 'var(--muted)';
+      state.speedHistory.push((d.down_bps || 0) * 0.000008);
+      if (state.speedHistory.length > 26) state.speedHistory.shift();
+      renderSparkline();
+      if (d.delta_bytes > 0) {
+        state.trafficDayBytes += d.delta_bytes;
+        state.trafficMonthBytes += d.delta_bytes;
+        renderTraffic();
+        if (Math.random() < 0.15) savePersistent();
+      }
+    } else if (d.type === 'log') {
+      appendLog(d.message);
+    } else if (d.type === 'error') {
+      appendLog('ERR: ' + d.message);
+      document.getElementById('err-hint').textContent = d.message;
+      toast(d.message);
+    } else if (d.type === 'clipboard') {
+      const p = parseAnyKey(d.text);
+      if (p) upsertProfile(p);
+      else toast('Скопируйте ключ crimson://, awg:// или .conf из бота');
+    } else if (d.type === 'imported_file') {
+      const p = parseAnyKey(d.content, d.name);
+      if (p) upsertProfile(p);
+      else toast('Не удалось разобрать .conf файл');
+    } else if (d.type === 'diagnostics') {
+      document.getElementById('diag-btn').textContent = 'Проверить';
+      state.lastDiag = d;
+      if (d.ip) document.getElementById('ip-label').textContent = `${d.ip} (${d.loc || '?'})`;
+      document.getElementById('diag-steps').innerHTML = (d.steps || []).map(s => `
+        <div class="diag-step">
+          <span style="color:${s.ok ? '#66BB6A' : '#E55353'}">${s.ok ? '✓' : '✕'}</span>
+          <div><div style="font-weight:600">${s.title}</div><div style="color:var(--muted);font-size:11.5px">${s.detail}</div></div>
+        </div>`).join('');
+    } else if (d.type === 'update_info') {
+      if (d.error) {
+        document.getElementById('upd-status').textContent = 'Не удалось проверить: ' + d.error;
+      } else if (d.hasNew) {
+        state.updateUrl = d.url;
+        document.getElementById('upd-dot').classList.add('show');
+        document.getElementById('upd-banner').classList.add('show');
+        document.getElementById('upd-banner-title').textContent = `Доступна CRIMSON v${d.latest}`;
+        document.getElementById('upd-status').innerHTML = `<b style="color:var(--secondary)">Доступна новая версия v${d.latest}</b> — нажмите GitHub для загрузки.`;
+      } else {
+        document.getElementById('upd-status').innerHTML = `<span style="color:#66BB6A">Установлена актуальная версия v${state.version}.</span>`;
+      }
+    }
+  });
+}
+</script>
+</body>
+</html>
