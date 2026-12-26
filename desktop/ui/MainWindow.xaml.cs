@@ -18,7 +18,7 @@ namespace CrimsonDesktop;
 
 public partial class MainWindow : Window
 {
-    public const string AppVersion = "1.3.0";
+    public const string AppVersion = "1.3.1";
 
     private static readonly string[] SteamDeadlockCidrs =
     {
@@ -450,6 +450,10 @@ public partial class MainWindow : Window
                 case "check_update":
                     _ = Task.Run(CheckUpdateAsync);
                     break;
+                case "install_update":
+                    var dlUrl = root["url"]?.GetValue<string>() ?? "";
+                    _ = Task.Run(() => DownloadAndRunInstallerAsync(dlUrl));
+                    break;
             }
         }
         catch (Exception ex)
@@ -652,26 +656,76 @@ public partial class MainWindow : Window
             var body = obj?["body"]?.GetValue<string>() ?? "";
             var htmlUrl = obj?["html_url"]?.GetValue<string>() ?? "https://github.com/somnnus0/crimson/releases/latest";
             string winUrl = htmlUrl;
+            bool isSetupExe = false;
             var assets = obj?["assets"]?.AsArray();
             if (assets != null)
             {
                 foreach (var a in assets)
                 {
                     var name = a?["name"]?.GetValue<string>() ?? "";
-                    if (name.Contains("windows", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                    if (name.Contains("Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     {
                         winUrl = a?["browser_download_url"]?.GetValue<string>() ?? htmlUrl;
+                        isSetupExe = true;
                         break;
                     }
                 }
             }
 
             bool hasNew = !string.IsNullOrEmpty(tag) && CompareVersions(tag, AppVersion) > 0;
-            PostToWeb(new { type = "update_info", hasNew, latest = tag, current = AppVersion, notes = body, url = winUrl });
+            PostToWeb(new { type = "update_info", hasNew, latest = tag, current = AppVersion, notes = body, url = winUrl, isSetupExe });
         }
         catch (Exception ex)
         {
             PostToWeb(new { type = "update_info", error = ex.Message });
+        }
+    }
+
+    private async Task DownloadAndRunInstallerAsync(string url)
+    {
+        if (!url.StartsWith("https://github.com/somnnus0/crimson/", StringComparison.OrdinalIgnoreCase) || !url.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            PostToWeb(new { type = "error", message = "Недопустимая ссылка установщика" });
+            return;
+        }
+        try
+        {
+            PostToWeb(new { type = "update_progress", text = "Скачивание установщика…" });
+            var tmpExe = Path.Combine(Path.GetTempPath(), "CRIMSON-Setup-Update.exe");
+            using var resp = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+            resp.EnsureSuccessStatusCode();
+            var total = resp.Content.Headers.ContentLength ?? -1L;
+            await using var src = await resp.Content.ReadAsStreamAsync();
+            await using (var dst = File.Create(tmpExe))
+            {
+                var buf = new byte[65536];
+                long done = 0;
+                int n;
+                int lastPct = -1;
+                while ((n = await src.ReadAsync(buf)) > 0)
+                {
+                    await dst.WriteAsync(buf.AsMemory(0, n));
+                    done += n;
+                    if (total > 0)
+                    {
+                        int pct = (int)(done * 100 / total);
+                        if (pct != lastPct && (pct % 5 == 0 || pct == 100))
+                        {
+                            lastPct = pct;
+                            PostToWeb(new { type = "update_progress", text = $"Загрузка обновления: {pct}%" });
+                        }
+                    }
+                }
+            }
+            PostToWeb(new { type = "update_progress", text = "Запуск установщика…" });
+            SendCoreCommand(new { cmd = "disconnect" });
+            await Task.Delay(500);
+            Process.Start(new ProcessStartInfo(tmpExe) { UseShellExecute = true, Arguments = "/SILENT" });
+            Dispatcher.Invoke(ExitCompletely);
+        }
+        catch (Exception ex)
+        {
+            PostToWeb(new { type = "error", message = $"Ошибка обновления: {ex.Message}" });
         }
     }
 

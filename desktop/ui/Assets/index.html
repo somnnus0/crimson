@@ -726,6 +726,7 @@ const state = {
   speedHistory: [],
   logs: [],
   updateUrl: 'https://github.com/somnnus0/crimson/releases/latest',
+  updateIsSetup: false,
   lastDiag: null,
 };
 
@@ -1360,7 +1361,10 @@ setInterval(() => {
   document.getElementById('uptime').textContent = `${hh}:${mm}:${ss}`;
 }, 500);
 
-function openUpdateUrl() { send('open_url', { url: state.updateUrl }); }
+function openUpdateUrl() {
+  if (state.updateIsSetup) send('install_update', { url: state.updateUrl });
+  else send('open_url', { url: state.updateUrl });
+}
 
 function appendLog(msg) {
   const ts = new Date().toTimeString().slice(0, 8);
@@ -1449,15 +1453,21 @@ if (wv) {
           <span style="color:${s.ok ? '#66BB6A' : '#E55353'}">${s.ok ? '✓' : '✕'}</span>
           <div><div style="font-weight:600">${s.title}</div><div style="color:var(--muted);font-size:11.5px">${s.detail}</div></div>
         </div>`).join('');
+    } else if (d.type === 'update_progress') {
+      document.getElementById('upd-status').innerHTML = `<b style="color:var(--secondary)">${d.text}</b>`;
+      document.getElementById('upd-banner-title').textContent = d.text;
     } else if (d.type === 'update_info') {
       if (d.error) {
         document.getElementById('upd-status').textContent = 'Не удалось проверить: ' + d.error;
       } else if (d.hasNew) {
         state.updateUrl = d.url;
+        state.updateIsSetup = !!d.isSetupExe;
         document.getElementById('upd-dot').classList.add('show');
         document.getElementById('upd-banner').classList.add('show');
-        document.getElementById('upd-banner-title').textContent = `Доступна CRIMSON v${d.latest}`;
-        document.getElementById('upd-status').innerHTML = `<b style="color:var(--secondary)">Доступна новая версия v${d.latest}</b> — нажмите GitHub для загрузки.`;
+        document.getElementById('upd-banner-title').textContent = `Установить CRIMSON v${d.latest}`;
+        document.getElementById('upd-status').innerHTML = state.updateIsSetup
+          ? `<b style="color:var(--secondary)">Доступна v${d.latest}</b> · <a href="#" style="color:#fff" onclick="openUpdateUrl();return false">Установить сейчас</a>`
+          : `<b style="color:var(--secondary)">Доступна v${d.latest}</b> — нажмите GitHub для загрузки.`;
       } else {
         document.getElementById('upd-status').innerHTML = `<span style="color:#66BB6A">Установлена актуальная версия v${state.version}.</span>`;
       }
