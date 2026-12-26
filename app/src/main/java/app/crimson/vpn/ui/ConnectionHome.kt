@@ -326,12 +326,34 @@ internal fun ConnectionHome(
             }
 
             if (mrttStarting || mrttReconnecting) {
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    text = "DNS → VK → WRAP → TURN",
-                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.sp),
-                    color = colors.secondary,
-                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "DNS → VK → WRAP → TURN",
+                        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.8.sp),
+                        color = colors.secondary,
+                    )
+                    Surface(
+                        onClick = {
+                            TunnelManager.switchToTcpTurnNow()
+                            Toast.makeText(context, "Переключаем на TCP TURN…", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color.Transparent,
+                        modifier = Modifier.mrttGlass(RoundedCornerShape(10.dp), selected = false),
+                    ) {
+                        Text(
+                            text = "TCP",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.onSurface,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                    }
+                }
             }
 
             Spacer(Modifier.height(14.dp))

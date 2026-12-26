@@ -66,6 +66,7 @@ object TunnelManager {
     // Сессия (до Stop) хоть раз имела живых воркеров: временный отказ выдачи
     // TURN после этого — повод перезапуститься, а не выключить VPN.
     @Volatile private var sessionEverActive = false
+    @Volatile private var autoTcpFallbackUsed = false
     // Лимит шага кредов, когда их получает ядро по привязке (0 — обычный путь).
     @Volatile private var pipelineCredsTimeoutMs = 0L
     private var lastStatsReceivedAtMs = 0L
@@ -374,6 +375,7 @@ object TunnelManager {
             processStartedAtMs = 0L
             lastActiveAtMs = 0L
             sessionEverActive = false
+            autoTcpFallbackUsed = false
             lastStatsReceivedAtMs = 0L
             resetTransportTrafficHealth()
             lastContext = java.lang.ref.WeakReference(appContext)
@@ -494,7 +496,7 @@ object TunnelManager {
                 val cmd = mutableListOf(
                     binaryPath,
                     "-peer", params.peer,
-                    "-n", (if (AwgStore.ecoMode.value) totalWorkers.coerceAtMost(5) else totalWorkers).toString(),
+                    "-n", (if (AwgStore.ecoMode.value) totalWorkers.coerceAtMost(6) else totalWorkers).toString(),
                     "-listen", "127.0.0.1:${params.port}"
                 )
 
@@ -1656,10 +1658,27 @@ object TunnelManager {
                         }
                         handleCriticalError(reason)
                         return@launch
-                    } else if (System.currentTimeMillis() - zeroWorkersSince > 90_000 && !ManlCaptchaWebViewManager.isCaptchaPending) {
-                        updateLog("watchdog", "⚠ Зомби-процесс (0 воркеров 90с). Перезапуск...", 50, true)
+                    } else if (
+                        !autoTcpFallbackUsed &&
+                        lastActiveAtMs == 0L &&
+                        SettingsStore.normalizeTurnTransport(params.turnTransport) == "udp" &&
+                        System.currentTimeMillis() - zeroWorkersSince >= 18_000 &&
+                        !ManlCaptchaWebViewManager.isCaptchaPending
+                    ) {
+                        autoTcpFallbackUsed = true
+                        updateLog(
+                            "auto_tcp_fallback",
+                            "⚡ UDP TURN не отвечает 18 с → автопереход на TCP TURN…",
+                            2,
+                            false,
+                        )
+                        currentParams = params.copy(turnTransport = "tcp")
+                        reconnectAll("автопереход UDP → TCP TURN", force = true, preserveVpn = true)
+                        return@launch
+                    } else if (System.currentTimeMillis() - zeroWorkersSince > 55_000 && !ManlCaptchaWebViewManager.isCaptchaPending) {
+                        updateLog("watchdog", "⚠ Нет активных потоков 55 с — перезапуск…", 50, true)
                         forceRegenerateUA = true
-                        reconnectAll("зомби-процесс")
+                        reconnectAll("зависший TURN")
                         return@launch
                     }
                 } else {
@@ -1689,6 +1708,15 @@ object TunnelManager {
                 delay(5_000)
             }
         }
+    }
+
+    fun switchToTcpTurnNow() {
+        val params = currentParams ?: return
+        if (SettingsStore.normalizeTurnTransport(params.turnTransport) == "tcp") return
+        autoTcpFallbackUsed = true
+        updateLog("manual_tcp_fallback", "⚡ Переключение обхода БС на TCP TURN…", 2, false)
+        currentParams = params.copy(turnTransport = "tcp")
+        reconnectAll("переход на TCP TURN", force = true, preserveVpn = true)
     }
 
     fun restartTransport(reason: String = "смена сети", force: Boolean = false) {
@@ -1948,6 +1976,7 @@ object TunnelManager {
         softRetryJob?.cancel()
         softRetryJob = null
         softRetryAttempts = 0
+        autoTcpFallbackUsed = false
         try {
             VkAuthWebViewManager.notifyCancelled()
         } catch (_: Exception) {

@@ -57,6 +57,8 @@ object CrimsonController {
 
     @Volatile
     private var autoFailoverJob: Job? = null
+    @Volatile
+    private var wifiReturnJob: Job? = null
 
     fun recordSpeedSample(downMbps: Float) {
         val next = (_speedHistory.value + downMbps.coerceAtLeast(0f)).takeLast(30)
@@ -91,7 +93,9 @@ object CrimsonController {
     }
 
     /**
-     * Подключение выбранной локации с поддержкой режима «Авто» (Wi-Fi -> AWG, Мобильная -> AWG с автопереключением на БС за 8с).
+     * Подключение выбранной локации с умным режимом «Авто»:
+     * - На мобильной сети проверяет AWG за 5.5 с (ранний выход при появлении RX за 2 с) → мгновенный переход на БС.
+     * - При возвращении на Wi-Fi в режиме «Авто» автоматически переключает БС обратно на быстрый AmneziaWG.
      */
     fun connectLocation(
         context: Context,
@@ -100,6 +104,7 @@ object CrimsonController {
     ) {
         val app = context.applicationContext
         autoFailoverJob?.cancel()
+        wifiReturnJob?.cancel()
         _autoStatusHint.value = ""
 
         val awg = location.awgProfileId?.let { id -> AwgStore.profiles.value.firstOrNull { it.id == id } }
@@ -110,7 +115,7 @@ object CrimsonController {
         val onCellular = CrimsonDiagnostics.isOnCellular(app)
 
         if (wantTurnOnly || (awg == null && location.mrttProfileId != null)) {
-            startTurnProfile(app, location.mrttProfileId, profilesStore)
+            startTurnProfile(app, location, profilesStore, watchWifiReturn = false)
             return
         }
 
@@ -121,18 +126,30 @@ object CrimsonController {
         AwgStore.setEngineMode(app, CrimsonEngineMode.AWG)
         AwgManager.start(app, awg)
 
-        // Если режим «Авто» и мы на мобильной сети + есть ключ БС — следим 9 секунд за входящим трафиком AWG
+        // Быстрый адаптивный failover на мобильной сети (5.5 с вместо 11 с)
         if (!wantAwgOnly && location.preferredMode == PreferredMode.AUTO && onCellular && location.mrttProfileId != null) {
             autoFailoverJob = scope.launch {
                 val startRx = AwgManager.totalBytes.value.first
                 _autoStatusHint.value = "Авто: проверка AWG…"
-                delay(9_000L)
+                delay(2_000L)
+                // Проверяем 3 раза с шагом 1.2 с (итого до 5.6 с), выходим сразу при первом ответе
+                for (step in 1..3) {
+                    if (!AwgManager.running.value && !AwgManager.isConnecting.value) {
+                        _autoStatusHint.value = ""
+                        return@launch
+                    }
+                    if (AwgManager.totalBytes.value.first > startRx + 512L) {
+                        _autoStatusHint.value = ""
+                        return@launch
+                    }
+                    if (step < 3) delay(1_200L)
+                }
                 val nowRx = AwgManager.totalBytes.value.first
-                val pingOk = measureRealPing() > 0L
-                if (!pingOk && nowRx <= startRx + 512L && (AwgManager.running.value || AwgManager.isConnecting.value)) {
+                val pingOk = nowRx > startRx + 512L || measureRealPing() > 0L
+                if (!pingOk && (AwgManager.running.value || AwgManager.isConnecting.value)) {
                     _autoStatusHint.value = "Авто: переход на Обход БС…"
-                    TunnelManager.addNetworkLog("[CRIMSON] Авто: AWG не отвечает на мобильной сети → переключаем на Обход БС")
-                    startTurnProfile(app, location.mrttProfileId, profilesStore)
+                    TunnelManager.addNetworkLog("[CRIMSON] Авто: AWG заблокирован на мобильной сети → Обход БС")
+                    startTurnProfile(app, location, profilesStore, watchWifiReturn = true)
                 } else {
                     _autoStatusHint.value = ""
                 }
@@ -140,7 +157,13 @@ object CrimsonController {
         }
     }
 
-    private fun startTurnProfile(context: Context, mrttProfileId: String?, profilesStore: ProfilesStore) {
+    private fun startTurnProfile(
+        context: Context,
+        location: CrimsonLocation,
+        profilesStore: ProfilesStore,
+        watchWifiReturn: Boolean,
+    ) {
+        val mrttProfileId = location.mrttProfileId
         scope.launch {
             if (!mrttProfileId.isNullOrBlank()) {
                 runCatching { profilesStore.applyProfile(context, mrttProfileId) }
@@ -151,11 +174,48 @@ object CrimsonController {
             }
             delay(1200)
             _autoStatusHint.value = ""
+
+            if (watchWifiReturn && location.preferredMode == PreferredMode.AUTO && location.awgProfileId != null) {
+                startWifiReturnWatcher(context, location, profilesStore)
+            }
+        }
+    }
+
+    private fun startWifiReturnWatcher(
+        app: Context,
+        location: CrimsonLocation,
+        profilesStore: ProfilesStore,
+    ) {
+        wifiReturnJob?.cancel()
+        wifiReturnJob = scope.launch {
+            var wifiStreak = 0
+            while (TunnelManager.running.value || TunnelManager.isConnecting.value) {
+                delay(15_000L)
+                if (!TunnelManager.running.value && !TunnelManager.isConnecting.value) break
+                val locNow = LocationStore.activeLocation(app)
+                if (locNow.preferredMode != PreferredMode.AUTO) break
+                if (!CrimsonDiagnostics.isOnCellular(app)) {
+                    wifiStreak++
+                    if (wifiStreak >= 2) {
+                        TunnelManager.addNetworkLog("[CRIMSON] Появился Wi-Fi → переход с Обхода БС на быстрый AmneziaWG")
+                        _autoStatusHint.value = "Авто: возврат на Wi-Fi (AWG)…"
+                        TunnelControl.stopMrttOnly(app)
+                        delay(450L)
+                        withContext(Dispatchers.Main) {
+                            connectLocation(app, locNow, profilesStore)
+                        }
+                        break
+                    }
+                } else {
+                    wifiStreak = 0
+                }
+            }
         }
     }
 
     fun disconnectAll(context: Context) {
         autoFailoverJob?.cancel()
+        wifiReturnJob?.cancel()
         _autoStatusHint.value = ""
         clearSpeedHistory()
         TunnelControl.stop(context)
