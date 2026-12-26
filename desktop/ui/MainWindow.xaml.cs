@@ -18,7 +18,7 @@ namespace CrimsonDesktop;
 
 public partial class MainWindow : Window
 {
-    public const string AppVersion = "1.3.1";
+    public const string AppVersion = "1.3.2";
 
     private static readonly string[] SteamDeadlockCidrs =
     {
@@ -78,6 +78,9 @@ public partial class MainWindow : Window
     [DllImport("user32.dll")]
     private static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
 
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
@@ -88,7 +91,7 @@ public partial class MainWindow : Window
         _statePath = Path.Combine(_dataDir, "state.json");
 
         var handler = new HttpClientHandler { UseProxy = false };
-        _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
+        _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
         _http.DefaultRequestHeaders.UserAgent.ParseAdd($"CRIMSON-Desktop/{AppVersion}");
 
         SourceInitialized += (_, _) => ApplyWindows11Chrome();
@@ -104,6 +107,8 @@ public partial class MainWindow : Window
         _ = DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
         int round = 2; // DWMWCP_ROUND
         _ = DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
+        int borderColor = 0x00262228; // Subtle obsidian border (BGR)
+        _ = DwmSetWindowAttribute(hwnd, 34, ref borderColor, sizeof(int));
     }
 
     private async Task InitAsync()
@@ -121,6 +126,7 @@ public partial class MainWindow : Window
         s.IsStatusBarEnabled = false;
         s.IsZoomControlEnabled = false;
         s.IsBuiltInErrorPageEnabled = false;
+        s.IsNonClientRegionSupportEnabled = true;
 
         WebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
         WebView.CoreWebView2.NavigationCompleted += (_, _) =>
@@ -385,10 +391,17 @@ public partial class MainWindow : Window
                     SendMessage(new WindowInteropHelper(this).Handle, 0xA1, 0x2, 0);
                     break;
                 case "minimize":
-                    WindowState = WindowState.Minimized;
+                    ShowWindow(new WindowInteropHelper(this).Handle, 6); // SW_MINIMIZE (native DWM animation)
                     break;
                 case "tray":
                     MinimizeToTray();
+                    break;
+                case "clear_sys_proxy":
+                    ClearWindowsSystemProxy();
+                    PostToWeb(new { type = "toast", message = "Системный прокси Windows отключён" });
+                    break;
+                case "speedtest":
+                    _ = Task.Run(RunSpeedtestAsync);
                     break;
                 case "close":
                     Close();
@@ -524,7 +537,7 @@ public partial class MainWindow : Window
         var dnsList = dnsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (dnsList.Length == 0) dnsList = new[] { "10.88.0.1" };
 
-        bool bypassSteam = root["bypassSteam"]?.GetValue<bool>() ?? true;
+        bool bypassSteam = root["bypassSteam"]?.GetValue<bool>() ?? false;
         bool bypassRu = root["bypassRu"]?.GetValue<bool>() ?? false;
         bool bypassLan = root["bypassLan"]?.GetValue<bool>() ?? true;
         string customBypass = root["customBypass"]?.GetValue<string>() ?? "";
@@ -644,6 +657,37 @@ public partial class MainWindow : Window
         });
 
         PostToWeb(new { type = "diagnostics", ip, loc, steps });
+    }
+
+    private async Task RunSpeedtestAsync()
+    {
+        try
+        {
+            PostToWeb(new { type = "speedtest", busy = true, text = "Замеряем скорость (5 МБ)…" });
+            var sw = Stopwatch.StartNew();
+            using var resp = await _http.GetAsync("https://speed.cloudflare.com/__down?bytes=5000000", HttpCompletionOption.ResponseHeadersRead);
+            resp.EnsureSuccessStatusCode();
+            var ttfb = sw.ElapsedMilliseconds;
+            var bytes = await resp.Content.ReadAsByteArrayAsync();
+            sw.Stop();
+            double sec = Math.Max(0.05, sw.Elapsed.TotalSeconds);
+            double mbps = (bytes.Length * 8.0) / sec / 1_000_000.0;
+            PostToWeb(new { type = "speedtest", busy = false, text = $"{mbps:F1} Мбит/с · отклик {ttfb} мс" });
+        }
+        catch (Exception ex)
+        {
+            PostToWeb(new { type = "speedtest", busy = false, text = $"Ошибка теста: {ex.Message}" });
+        }
+    }
+
+    private static void ClearWindowsSystemProxy()
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Internet Settings", true);
+            k?.SetValue("ProxyEnable", 0, RegistryValueKind.DWord);
+        }
+        catch { }
     }
 
     private async Task CheckUpdateAsync()

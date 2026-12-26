@@ -1,6 +1,6 @@
 ﻿; CRIMSON Desktop Windows x64 Installer (Inno Setup 6)
 #define MyAppName "CRIMSON"
-#define MyAppVersion "1.3.1"
+#define MyAppVersion "1.3.2"
 #define MyAppPublisher "CRIMSON"
 #define MyAppURL "https://github.com/somnnus0/crimson"
 #define MyAppExeName "CRIMSON.exe"
