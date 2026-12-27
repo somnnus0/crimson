@@ -1,4 +1,4 @@
-name: Build HELIOS v1.4.1 (Android + Windows Installer)
+name: Build HELIOS v1.4.2 (Android + Windows Installer)
 
 on:
   push:
@@ -81,8 +81,8 @@ jobs:
           mkdir -p dist-apk
           APK_PATH="$(find app/build/outputs/apk/release -name '*.apk' | head -n1)"
           test -n "$APK_PATH"
-          cp "$APK_PATH" dist-apk/HELIOS-v1.4.1-arm64-v8a.apk
-          ls -lh dist-apk/HELIOS-v1.4.1-arm64-v8a.apk
+          cp "$APK_PATH" dist-apk/HELIOS-v1.4.2-arm64-v8a.apk
+          ls -lh dist-apk/HELIOS-v1.4.2-arm64-v8a.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
@@ -143,13 +143,13 @@ jobs:
             choco install innosetup -y --no-progress
           }
           & $iscc desktop\installer\crimson.iss
-          Get-Item "dist-win\HELIOS-Setup-v1.4.1-x64.exe" | Select-Object Name,Length
+          Get-Item "dist-win\HELIOS-Setup-v1.4.2-x64.exe" | Select-Object Name,Length
 
       - name: Upload Windows Installer Artifact
         uses: actions/upload-artifact@v4
         with:
           name: crimson-windows-setup
-          path: dist-win/HELIOS-Setup-v1.4.1-x64.exe
+          path: dist-win/HELIOS-Setup-v1.4.2-x64.exe
 
   release:
     runs-on: ubuntu-24.04
@@ -174,17 +174,17 @@ jobs:
       - name: Generate Checksums
         run: |
           cd release-dist
-          sha256sum HELIOS-v1.4.1-arm64-v8a.apk HELIOS-Setup-v1.4.1-x64.exe | tee SHA256SUMS.txt
+          sha256sum HELIOS-v1.4.2-arm64-v8a.apk HELIOS-Setup-v1.4.2-x64.exe | tee SHA256SUMS.txt
           ls -lh
 
-      - name: Publish GitHub Release v1.4.1
+      - name: Publish GitHub Release v1.4.2
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.4.1
-          name: HELIOS v1.4.1 (Taskbar & Notification Icons Fix)
-          body_path: release-notes/1.4.1.md
+          tag_name: v1.4.2
+          name: HELIOS v1.4.2 (US Flag & Auto Country Detection)
+          body_path: release-notes/1.4.2.md
           files: |
-            release-dist/HELIOS-v1.4.1-arm64-v8a.apk
-            release-dist/HELIOS-Setup-v1.4.1-x64.exe
+            release-dist/HELIOS-v1.4.2-arm64-v8a.apk
+            release-dist/HELIOS-Setup-v1.4.2-x64.exe
             release-dist/SHA256SUMS.txt
           make_latest: true

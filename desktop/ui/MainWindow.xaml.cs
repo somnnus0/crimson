@@ -19,7 +19,7 @@ namespace CrimsonDesktop;
 
 public partial class MainWindow : Window
 {
-    public const string AppVersion = "1.4.1";
+    public const string AppVersion = "1.4.2";
 
     private static readonly string[] SteamDeadlockCidrs =
     {

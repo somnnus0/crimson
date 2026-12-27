@@ -278,6 +278,7 @@ object LocationStore {
 
     private fun cleanLocationName(raw: String): String {
         return raw.replace("🇫🇮", "")
+            .replace("🇺🇸", "")
             .replace("(БС)", "")
             .replace("· БС", "")
             .replace("БС", "")
@@ -288,6 +289,7 @@ object LocationStore {
     private fun guessCountryCode(name: String): String {
         val low = name.lowercase()
         return when {
+            "🇺🇸" in low || "сша" in low || "usa" in low || Regex("""\bus\b""").containsMatchIn(low) || "америк" in low || "rcn" in low -> "US"
             "фин" in low || "fi" in low || "hel" in low -> "FI"
             "герм" in low || "de" in low || "frank" in low -> "DE"
             "нидер" in low || "гол" in low || "nl" in low -> "NL"

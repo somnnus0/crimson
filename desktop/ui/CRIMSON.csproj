@@ -10,7 +10,7 @@
     <RootNamespace>CrimsonDesktop</RootNamespace>
     <ApplicationIcon>Assets\crimson.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.4.1</Version>
+    <Version>1.4.2</Version>
     <Product>HELIOS</Product>
     <Company>HELIOS</Company>
     <PublishSingleFile>false</PublishSingleFile>

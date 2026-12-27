@@ -418,11 +418,30 @@ internal fun CountryFlagBadge(countryCode: String, size: Dp = 28.dp) {
         FinlandFlagBadge(size)
         return
     }
-    if (cc in setOf("DE", "NL", "EE", "PL", "SE")) {
+    if (cc in setOf("US", "DE", "NL", "EE", "PL", "SE")) {
         Canvas(modifier = Modifier.size(size)) {
             val circle = Path().apply { addOval(Rect(0f, 0f, this@Canvas.size.width, this@Canvas.size.height)) }
             clipPath(circle) {
                 when (cc) {
+                    "US" -> {
+                        val w = this.size.width
+                        val h = this.size.height
+                        drawRect(Color(0xFFB22234))
+                        for (stripe in 1..5 step 2) {
+                            drawRect(Color.White, Offset(0f, h * stripe / 10f), Size(w, h / 10f))
+                        }
+                        drawRect(Color.White, Offset(0f, h * 7 / 10f), Size(w, h / 10f))
+                        drawRect(Color.White, Offset(0f, h * 9 / 10f), Size(w, h / 10f))
+                        drawRect(Color(0xFF3C3B6E), Offset(0f, 0f), Size(w * 0.50f, h * 0.54f))
+                        val starR = w * 0.036f
+                        for (ry in 0..2) {
+                            for (rx in 0..2) {
+                                val sx = w * (0.12f + rx * 0.125f + (if (ry == 1) 0.05f else 0f))
+                                val sy = h * (0.12f + ry * 0.135f)
+                                drawCircle(Color.White, starR, Offset(sx, sy))
+                            }
+                        }
+                    }
                     "DE" -> {
                         drawRect(Color(0xFF111111), Offset(0f, 0f), Size(this.size.width, this.size.height / 3f))
                         drawRect(Color(0xFFDD0000), Offset(0f, this.size.height / 3f), Size(this.size.width, this.size.height / 3f))

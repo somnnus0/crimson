@@ -1,6 +1,6 @@
 ﻿; HELIOS Desktop Windows x64 Installer (Inno Setup 6)
 #define MyAppName "HELIOS"
-#define MyAppVersion "1.4.1"
+#define MyAppVersion "1.4.2"
 #define MyAppPublisher "HELIOS"
 #define MyAppURL "https://github.com/somnnus0/crimson"
 #define MyAppExeName "CRIMSON.exe"

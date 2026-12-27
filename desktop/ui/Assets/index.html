@@ -409,7 +409,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
       </svg>
       <div id="home-title-box" style="display:flex;align-items:center;gap:8px">
         <span class="brand-title">HELIOS</span>
-        <span id="ver-label" class="brand-ver">v1.4.1</span>
+        <span id="ver-label" class="brand-ver">v1.4.2</span>
       </div>
       <div id="sub-title" class="nav-title" style="display:none">Настройки</div>
     </div>
@@ -617,7 +617,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
       <div class="card glass" style="margin-top:0">
         <div class="card-head" onclick="toggleSec('sec-upd')">
           <div class="card-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
-          <div style="flex:1"><div class="card-title">Обновления HELIOS</div><div id="upd-sub" class="card-sub">Версия 1.4.1 · GitHub Releases</div></div>
+          <div style="flex:1"><div class="card-title">Обновления HELIOS</div><div id="upd-sub" class="card-sub">Версия 1.4.2 · GitHub Releases</div></div>
           <div class="mini-circle"><svg id="chev-sec-upd" class="chevron open" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg></div>
         </div>
         <div id="sec-upd" class="collapse-body open">
@@ -880,7 +880,7 @@ const THEMES = [
 
 const state = {
   stateVersion: 3,
-  version: '1.4.1',
+  version: '1.4.2',
   vpnState: 'disconnected',
   connectedSince: 0,
   userDisconnected: false,
@@ -970,6 +970,7 @@ function closeModals() {
 function flagSvg(cc) {
   const c = (cc || 'FI').toUpperCase();
   if (c === 'FI') return `<svg viewBox="0 0 28 28" width="100%" height="100%"><rect width="28" height="28" fill="#fff"/><rect y="10.2" width="28" height="7.6" fill="#003580"/><rect x="7.8" width="7.6" height="28" fill="#003580"/></svg>`;
+  if (c === 'US') return `<svg viewBox="0 0 28 28" width="100%" height="100%"><rect width="28" height="28" fill="#B22234"/><rect y="2.8" width="28" height="2.8" fill="#fff"/><rect y="8.4" width="28" height="2.8" fill="#fff"/><rect y="14" width="28" height="2.8" fill="#fff"/><rect y="19.6" width="28" height="2.8" fill="#fff"/><rect y="25.2" width="28" height="2.8" fill="#fff"/><rect width="13.5" height="15" fill="#3C3B6E"/><circle cx="3.2" cy="3.2" r="1.05" fill="#fff"/><circle cx="6.8" cy="3.2" r="1.05" fill="#fff"/><circle cx="10.4" cy="3.2" r="1.05" fill="#fff"/><circle cx="5" cy="6.2" r="1.05" fill="#fff"/><circle cx="8.6" cy="6.2" r="1.05" fill="#fff"/><circle cx="3.2" cy="9.2" r="1.05" fill="#fff"/><circle cx="6.8" cy="9.2" r="1.05" fill="#fff"/><circle cx="10.4" cy="9.2" r="1.05" fill="#fff"/><circle cx="5" cy="12.2" r="1.05" fill="#fff"/><circle cx="8.6" cy="12.2" r="1.05" fill="#fff"/></svg>`;
   if (c === 'DE') return `<svg viewBox="0 0 28 28" width="100%" height="100%"><rect width="28" height="9.4" fill="#111"/><rect y="9.4" width="28" height="9.3" fill="#DD0000"/><rect y="18.7" width="28" height="9.3" fill="#FFCE00"/></svg>`;
   if (c === 'NL') return `<svg viewBox="0 0 28 28" width="100%" height="100%"><rect width="28" height="9.4" fill="#AE1C28"/><rect y="9.4" width="28" height="9.3" fill="#fff"/><rect y="18.7" width="28" height="9.3" fill="#21468B"/></svg>`;
   if (c === 'SE') return `<svg viewBox="0 0 28 28" width="100%" height="100%"><rect width="28" height="28" fill="#006AA7"/><rect y="11" width="28" height="6" fill="#FECC00"/><rect x="8" width="6" height="28" fill="#FECC00"/></svg>`;
@@ -1021,14 +1022,16 @@ function toggleSec(id) {
 /* ── Key Parsing ── */
 function guessCC(name) {
   const s = (name || '').toLowerCase();
-  if (s.includes('фин') || s.includes('fi')) return 'FI';
-  if (s.includes('герм') || s.includes('de')) return 'DE';
-  if (s.includes('нидер') || s.includes('nl')) return 'NL';
-  if (s.includes('швец') || s.includes('se')) return 'SE';
+  if (s.includes('🇺🇸') || s.includes('сша') || s.includes('usa') || /\bus\b/.test(s) || s.includes('united states') || s.includes('америк') || s.includes('rcn')) return 'US';
+  if (s.includes('🇩🇪') || s.includes('герм') || s.includes('de')) return 'DE';
+  if (s.includes('🇳🇱') || s.includes('нидер') || s.includes('nl')) return 'NL';
+  if (s.includes('🇸🇪') || s.includes('швец') || s.includes('se')) return 'SE';
+  if (s.includes('🇬🇧') || s.includes('британ') || s.includes('uk') || s.includes('gb')) return 'GB';
+  if (s.includes('🇫🇮') || s.includes('фин') || s.includes('fi')) return 'FI';
   return 'FI';
 }
 function cleanName(raw) {
-  return (raw || 'Финляндия').replace(/🇫🇮|🇩🇪|🇳🇱|🇸🇪|\(БС\)/g, '').trim() || 'Финляндия';
+  return (raw || 'Финляндия').replace(/🇫🇮|🇺🇸|🇩🇪|🇳🇱|🇸🇪|🇬🇧|\(БС\)/g, '').trim() || 'Финляндия';
 }
 function parseAwgUri(raw) {
   if (!/^awg:\/\//i.test(raw)) return null;
@@ -1039,10 +1042,12 @@ function parseAwgUri(raw) {
     const q = u.searchParams;
     const pub = q.get('publickey') || q.get('pub') || '';
     if (!priv || !pub || !endpoint) return null;
-    const name = cleanName(decodeURIComponent((u.hash || '').replace(/^#/, '')) || 'Финляндия');
+    const rawTitle = decodeURIComponent((u.hash || '').replace(/^#/, '')) || 'Финляндия';
+    const cc = guessCC(rawTitle);
+    const name = cleanName(rawTitle);
     const p = {
       id: 'awg_' + Date.now() + '_' + Math.random().toString(36).slice(2,6),
-      name, countryCode: guessCC(name),
+      name, countryCode: cc,
       privateKey: priv, publicKey: pub,
       presharedKey: q.get('presharedkey') || q.get('psk') || '',
       endpoint, address: q.get('address') || '10.88.0.3/32',
@@ -1652,7 +1657,7 @@ if (wv) {
   wv.addEventListener('message', ev => {
     const d = ev.data || {};
     if (d.type === 'init') {
-      state.version = d.version || '1.4.1';
+      state.version = d.version || '1.4.2';
       state.vpnState = d.vpnState || 'disconnected';
       state.autostart = !!d.autostart;
       document.getElementById('ver-label').textContent = 'v' + state.version;
@@ -1674,6 +1679,15 @@ if (wv) {
           state.stateVersion = 3;
           savePersistent();
         }
+        // Auto-fix countryCode & emoji for existing US profiles added before v1.4.2
+        let fixedProfiles = false;
+        (state.profiles || []).forEach(pr => {
+          const detected = guessCC(pr.name || '');
+          const cleaned = cleanName(pr.name || '');
+          if (detected === 'US' && pr.countryCode !== 'US') { pr.countryCode = 'US'; fixedProfiles = true; }
+          if (cleaned !== pr.name) { pr.name = cleaned; fixedProfiles = true; }
+        });
+        if (fixedProfiles) savePersistent();
         if (!['10.88.0.1','1.1.1.1','9.9.9.9'].includes(state.dns)) {
           state.dnsMode = 'custom'; state.customDns = state.dns;
         } else if (!state.dnsMode) {
