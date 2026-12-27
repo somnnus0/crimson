@@ -749,9 +749,10 @@ class TunnelService : Service() {
         }
 
         return NotificationCompat.Builder(this, TUNNEL_NOTIFICATION_CHANNEL_ID)
-            .setContentTitle("CRIMSON")
+            .setContentTitle("HELIOS")
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_stat_connected)
+            .setColor(0xFFB8BFC9.toInt())
             .setOngoing(true)
             .setLocalOnly(true)
             .setContentIntent(openIntent)

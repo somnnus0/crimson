@@ -63,7 +63,7 @@ class QuickToggleTileService : TileService() {
                         } else {
                             Toast.makeText(
                                 this@QuickToggleTileService,
-                                "Разрешите CRIMSON создать VPN-подключение",
+                                "Разрешите HELIOS создать VPN-подключение",
                                 Toast.LENGTH_LONG,
                             ).show()
                             openVpnPermissionActivity()
@@ -91,7 +91,7 @@ class QuickToggleTileService : TileService() {
     private fun updateTileConnecting() {
         val tile = qsTile ?: return
         tile.state = Tile.STATE_UNAVAILABLE
-        tile.label = "CRIMSON"
+        tile.label = "HELIOS"
         if (Build.VERSION.SDK_INT >= 29) {
             tile.subtitle = "Подключение…"
         }
@@ -102,13 +102,13 @@ class QuickToggleTileService : TileService() {
         val tile = qsTile ?: return
         if (running) {
             tile.state = Tile.STATE_ACTIVE
-            tile.label = "CRIMSON: Вкл"
+            tile.label = "HELIOS: Вкл"
             if (Build.VERSION.SDK_INT >= 29) {
                 tile.subtitle = if (AwgManager.running.value) "Финляндия" else "Финляндия · БС"
             }
         } else {
             tile.state = Tile.STATE_INACTIVE
-            tile.label = "CRIMSON: Выкл"
+            tile.label = "HELIOS: Выкл"
             if (Build.VERSION.SDK_INT >= 29) {
                 tile.subtitle = "Отключён"
             }

@@ -57,9 +57,10 @@ class AwgForegroundService : Service() {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
             return NotificationCompat.Builder(context, NotificationHelper.TUNNEL_CHANNEL_ID)
-                .setContentTitle("CRIMSON")
+                .setContentTitle("HELIOS")
                 .setContentText(text)
                 .setSmallIcon(R.drawable.ic_stat_connected)
+                .setColor(0xFFB8BFC9.toInt())
                 .setOngoing(true)
                 .setLocalOnly(true)
                 .setContentIntent(openIntent)

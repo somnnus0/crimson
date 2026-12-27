@@ -31,12 +31,12 @@ object NotificationHelper {
         if (Build.VERSION.SDK_INT < 26) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val existing = manager.getNotificationChannel(TUNNEL_CHANNEL_ID)
-        if (existing != null && existing.importance >= NotificationManager.IMPORTANCE_DEFAULT) {
+        if (existing != null && existing.importance >= NotificationManager.IMPORTANCE_DEFAULT && existing.name == "Туннель HELIOS") {
             return
         }
         val channel = NotificationChannel(
             TUNNEL_CHANNEL_ID,
-            "Туннель CRIMSON",
+            "Туннель HELIOS",
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
             description = "Статус VPN-туннеля и переподключение"

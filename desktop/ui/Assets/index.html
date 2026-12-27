@@ -409,7 +409,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
       </svg>
       <div id="home-title-box" style="display:flex;align-items:center;gap:8px">
         <span class="brand-title">HELIOS</span>
-        <span id="ver-label" class="brand-ver">v1.4.0</span>
+        <span id="ver-label" class="brand-ver">v1.4.1</span>
       </div>
       <div id="sub-title" class="nav-title" style="display:none">Настройки</div>
     </div>
@@ -617,7 +617,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
       <div class="card glass" style="margin-top:0">
         <div class="card-head" onclick="toggleSec('sec-upd')">
           <div class="card-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
-          <div style="flex:1"><div class="card-title">Обновления HELIOS</div><div id="upd-sub" class="card-sub">Версия 1.4.0 · GitHub Releases</div></div>
+          <div style="flex:1"><div class="card-title">Обновления HELIOS</div><div id="upd-sub" class="card-sub">Версия 1.4.1 · GitHub Releases</div></div>
           <div class="mini-circle"><svg id="chev-sec-upd" class="chevron open" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg></div>
         </div>
         <div id="sec-upd" class="collapse-body open">
@@ -829,12 +829,11 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
 <!-- Modal: What's New -->
 <div id="modal-whatsnew" class="modal-backdrop" onclick="if(event.target===this) closeModals()">
   <div class="modal-card glass">
-    <div class="card-title" style="font-size:15px">Что нового в HELIOS v1.4.0</div>
+    <div class="card-title" style="font-size:15px">Что нового в HELIOS v1.4.1</div>
     <div style="display:flex;flex-direction:column;gap:7px;font-size:12.4px;color:rgba(237,240,245,0.88)">
-      <div>• Новый фирменный стиль <b>HELIOS</b> — холодный пепельно-титановый монохром, обновлённое дымчатое жидкое стекло и логотип солнечного затмения.</div>
-      <div>• Классическая красная палитра <b>CRIMSON</b> сохранена в выборе тем + добавлена строгая палитра <b>Графит</b>.</div>
-      <div>• Полное сохранение ключей, настроек и автообновление поверх предыдущей версии.</div>
-      <div>• Поддержка ссылок <code>helios://</code>, <code>crimson://</code>, <code>awg://</code> и <code>.conf</code>.</div>
+      <div>• Исправлена иконка <b>HELIOS</b> в панели задач и трее Windows (стандартный DIB+PNG `.ico`, прямая установка иконки окна и сброс кэша иконок при установке).</div>
+      <div>• Обновлена иконка в строке уведомлений и шторке Android: монохромное солнечное затмение <b>HELIOS</b>, титановый цвет и название «HELIOS».</div>
+      <div>• Фирменная пепельно-титановая палитра <b>HELIOS</b> с возможностью переключиться на <b>CRIMSON</b> в 1 клик.</div>
     </div>
     <button class="btn btn-primary" style="width:100%;margin-top:4px" onclick="closeModals()">Отлично</button>
   </div>
@@ -881,7 +880,7 @@ const THEMES = [
 
 const state = {
   stateVersion: 3,
-  version: '1.4.0',
+  version: '1.4.1',
   vpnState: 'disconnected',
   connectedSince: 0,
   userDisconnected: false,
@@ -1653,7 +1652,7 @@ if (wv) {
   wv.addEventListener('message', ev => {
     const d = ev.data || {};
     if (d.type === 'init') {
-      state.version = d.version || '1.4.0';
+      state.version = d.version || '1.4.1';
       state.vpnState = d.vpnState || 'disconnected';
       state.autostart = !!d.autostart;
       document.getElementById('ver-label').textContent = 'v' + state.version;

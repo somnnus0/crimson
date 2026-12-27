@@ -11,6 +11,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media.Imaging;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Win32;
 
@@ -18,7 +19,7 @@ namespace CrimsonDesktop;
 
 public partial class MainWindow : Window
 {
-    public const string AppVersion = "1.4.0";
+    public const string AppVersion = "1.4.1";
 
     private static readonly string[] SteamDeadlockCidrs =
     {
@@ -87,6 +88,18 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        try
+        {
+            using var iconStream = LoadEmbeddedStream("crimson.ico");
+            if (iconStream != null)
+            {
+                var mem = new MemoryStream();
+                iconStream.CopyTo(mem);
+                mem.Position = 0;
+                Icon = BitmapFrame.Create(mem, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
+            }
+        }
+        catch { }
         Directory.CreateDirectory(_dataDir);
         _statePath = Path.Combine(_dataDir, "state.json");
 
