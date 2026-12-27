@@ -51,6 +51,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="mrtt" />
                 <data android:scheme="mrttsub" />
+                <data android:scheme="helios" />
                 <data android:scheme="crimson" />
                 <data android:scheme="awg" />
                 <data android:scheme="wireguard" />

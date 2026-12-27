@@ -4,23 +4,34 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Subtle outer crimson aura ring -->
+
+    <!-- Subtle smoked titanium outer halo -->
     <path
-        android:fillColor="#1CE50914"
-        android:pathData="M54,16 L84,29 L80,66 C78,79 66,89 54,93 C42,89 30,79 28,66 L24,29 Z" />
-    <!-- Obsidian inner shield -->
+        android:fillColor="#15181F"
+        android:pathData="M54,25 A29,29 0 1,0 54,83 A29,29 0 1,0 54,25 Z" />
+
+    <!-- Precision outer solar orbital ring -->
     <path
-        android:fillColor="#121216"
-        android:strokeColor="#E50914"
-        android:strokeWidth="3.2"
-        android:strokeLineJoin="round"
-        android:pathData="M54,23 L78,33.5 L74.8,63.5 C73.2,74.2 63.8,82.4 54,86 C44.2,82.4 34.8,74.2 33.2,63.5 L30,33.5 Z" />
-    <!-- Sharp crimson core C-blade / diamond emblem -->
+        android:fillColor="#00000000"
+        android:strokeColor="#C6CDD8"
+        android:strokeWidth="3.6"
+        android:pathData="M54,29 A25,25 0 1,0 54,79 A25,25 0 1,0 54,29 Z" />
+
+    <!-- Four crisp cardinal solar ticks -->
     <path
-        android:fillColor="#E50914"
-        android:pathData="M54,34 L67,43 L62.5,48.5 L54,42.5 L44.5,50 L44.5,58 L54,65.5 L62.5,59.5 L67,65 L54,74 L37.5,61.5 L37.5,46.5 Z" />
-    <!-- Glowing bright crimson heart node -->
+        android:fillColor="#00000000"
+        android:strokeColor="#E8ECF2"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:pathData="M54,20 L54,26 M54,82 L54,88 M20,54 L26,54 M82,54 L88,54" />
+
+    <!-- Platinum solar core -->
     <path
-        android:fillColor="#FF2A3B"
-        android:pathData="M54,49 L59.5,54 L54,59 L48.5,54 Z" />
+        android:fillColor="#E2E7EF"
+        android:pathData="M54,41 A13,13 0 1,0 54,67 A13,13 0 1,0 54,41 Z" />
+
+    <!-- Obsidian eclipse cutout (signature HELIOS crescent) -->
+    <path
+        android:fillColor="#0A0B0D"
+        android:pathData="M50.5,46 A9.5,9.5 0 1,0 50.5,65 A9.5,9.5 0 1,0 50.5,46 Z" />
 </vector>

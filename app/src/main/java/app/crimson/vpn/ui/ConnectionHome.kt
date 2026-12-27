@@ -236,7 +236,7 @@ internal fun ConnectionHome(
             }
             return
         }
-        Toast.makeText(context, "Скопируйте ключ crimson://, awg:// или mrtt:// из бота", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Скопируйте ключ helios://, crimson://, awg:// или mrtt:// из бота", Toast.LENGTH_LONG).show()
     }
 
     fun onOrbTap() {
@@ -447,7 +447,7 @@ internal fun ConnectionHome(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Канал CRIMSON · Безлимит ∞",
+                            text = "Канал HELIOS · Безлимит ∞",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = colors.onSurface,
@@ -508,8 +508,8 @@ internal fun ConnectionHome(
                             modifier = Modifier.padding(top = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            FeatureLine(Icons.Filled.Bolt, "Без рекламы на YouTube и сайтах (AdGuard 480k)", Color(0xFFFFB74D))
-                            FeatureLine(Icons.Filled.Star, "Чистый финский IP · работает Gemini и игры", Color(0xFFFFCA28))
+                            FeatureLine(Icons.Filled.Bolt, "Без рекламы на YouTube и сайтах (AdGuard 480k)", colors.secondary)
+                            FeatureLine(Icons.Filled.Star, "Чистый финский IP · работает Gemini и игры", colors.primary)
                             FeatureLine(Icons.Filled.Shield, "Умный режим «Авто» — обход БС на мобильной сети", colors.secondary)
 
                             HorizontalDivider(
@@ -783,7 +783,7 @@ private fun UpdateBannerIfNeeded(
                     Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = colors.secondary, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Доступно обновление CRIMSON ${state.info.versionName}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        Text("Доступно обновление HELIOS ${state.info.versionName}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         Text("Источник: ${state.info.source} · Нажмите для установки", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
                     }
                 }
@@ -793,7 +793,7 @@ private fun UpdateBannerIfNeeded(
             val shape = RoundedCornerShape(18.dp)
             Surface(shape = shape, color = Color.Transparent, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).mrttGlass(shape, selected = true)) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Text("Загрузка CRIMSON ${state.info.versionName}: ${(state.progress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Загрузка HELIOS ${state.info.versionName}: ${(state.progress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(6.dp))
                     LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(4.dp)), color = colors.primary)
                 }

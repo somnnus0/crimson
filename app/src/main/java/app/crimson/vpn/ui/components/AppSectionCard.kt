@@ -49,8 +49,8 @@ internal fun Modifier.mrttGlass(shape: Shape, selected: Boolean = false): Modifi
 
     val isLiquid = style == "liquid"
     val primary = colors.primary
-    val topDark = if (amoled) Color(0xFF0A0A0D) else Color(0xFF15151A)
-    val botDark = if (amoled) Color(0xFF040406) else Color(0xFF0D0D11)
+    val topDark = if (amoled) Color(0xFF090A0D) else Color(0xFF15171C)
+    val botDark = if (amoled) Color(0xFF030406) else Color(0xFF0C0E12)
 
     return this
         .clip(shape)
@@ -109,8 +109,8 @@ internal fun Modifier.mrttGlass(shape: Shape, selected: Boolean = false): Modifi
             width = if (selected) 0.9.dp else 0.75.dp,
             brush = Brush.verticalGradient(
                 listOf(
-                    if (selected) primary.copy(alpha = 0.58f) else Color.White.copy(alpha = if (isLiquid) 0.12f else 0.08f),
-                    if (selected) primary.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.025f),
+                    if (selected) primary.copy(alpha = 0.62f) else Color.White.copy(alpha = if (isLiquid) 0.14f else 0.09f),
+                    if (selected) primary.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.03f),
                 )
             ),
             shape = shape,

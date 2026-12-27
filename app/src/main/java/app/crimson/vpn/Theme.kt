@@ -92,7 +92,37 @@ data class CrimsonThemeOption(
     val scheme: ColorScheme,
 )
 
-// 1. Благородный приглушённый алый (не кислотный, не режет глаза)
+// 1. HELIOS — Холодный пепел и титан (основная фирменная тема)
+private val HeliosAshScheme = darkColorScheme(
+    primary = Color(0xFFB8BFC9),
+    onPrimary = Color(0xFF0B0C0E),
+    primaryContainer = Color(0xFF20232A),
+    onPrimaryContainer = Color(0xFFEDF0F5),
+    secondary = Color(0xFFDDE2EA),
+    onSecondary = Color(0xFF0B0C0E),
+    secondaryContainer = Color(0xFF181B21),
+    onSecondaryContainer = Color(0xFFEDF0F5),
+    tertiary = Color(0xFF8C95A3),
+    onTertiary = Color(0xFF0E1014),
+    background = Color(0xFF0A0B0D),
+    onBackground = Color(0xFFEDF0F5),
+    surface = Color(0xFF121418),
+    onSurface = Color(0xFFEDF0F5),
+    surfaceContainerLowest = Color(0xFF07080A),
+    surfaceContainerLow = Color(0xFF0E1014),
+    surfaceContainer = Color(0xFF15171C),
+    surfaceContainerHigh = Color(0xFF1D2027),
+    surfaceContainerHighest = Color(0xFF262A33),
+    surfaceVariant = Color(0xFF1A1D24),
+    onSurfaceVariant = Color(0xFF8D939F),
+    outline = Color(0xFF474D59),
+    outlineVariant = Color(0xFF262A33),
+    error = Color(0xFFE06C75),
+    onError = Color.White,
+    surfaceTint = Color.Transparent,
+)
+
+// 2. CRIMSON — Благородный алый (классический красный стиль)
 private val CrimsonRefinedScheme = darkColorScheme(
     primary = Color(0xFFC41E30),
     onPrimary = Color.White,
@@ -122,37 +152,37 @@ private val CrimsonRefinedScheme = darkColorScheme(
     surfaceTint = Color.Transparent,
 )
 
-// 2. Бледный дорогой серый / платиновый монохром («Пепел»)
-private val AshMonochromeScheme = darkColorScheme(
-    primary = Color(0xFFA8AFBD),
-    onPrimary = Color(0xFF0D0E12),
-    primaryContainer = Color(0xFF22252C),
-    onPrimaryContainer = Color(0xFFE8EBF2),
-    secondary = Color(0xFFC7CDD9),
-    onSecondary = Color(0xFF0D0E12),
-    secondaryContainer = Color(0xFF1A1C22),
-    onSecondaryContainer = Color(0xFFE8EBF2),
-    tertiary = Color(0xFF8E95A5),
-    onTertiary = Color(0xFF101216),
-    background = Color(0xFF0B0C0E),
-    onBackground = Color(0xFFECEEF2),
-    surface = Color(0xFF131518),
-    onSurface = Color(0xFFECEEF2),
-    surfaceContainerLowest = Color(0xFF08090B),
-    surfaceContainerLow = Color(0xFF101215),
-    surfaceContainer = Color(0xFF16181C),
-    surfaceContainerHigh = Color(0xFF1E2026),
-    surfaceContainerHighest = Color(0xFF262930),
-    surfaceVariant = Color(0xFF1B1D22),
-    onSurfaceVariant = Color(0xFF8B909B),
-    outline = Color(0xFF454A54),
-    outlineVariant = Color(0xFF262930),
+// 3. Графит — Строгий тёмный монохром
+private val GraphiteMonoScheme = darkColorScheme(
+    primary = Color(0xFF91969F),
+    onPrimary = Color(0xFF0A0B0D),
+    primaryContainer = Color(0xFF1B1D21),
+    onPrimaryContainer = Color(0xFFE6E8EC),
+    secondary = Color(0xFFC5C9D0),
+    onSecondary = Color(0xFF0A0B0D),
+    secondaryContainer = Color(0xFF15171A),
+    onSecondaryContainer = Color(0xFFE6E8EC),
+    tertiary = Color(0xFF757A84),
+    onTertiary = Color(0xFF0D0E10),
+    background = Color(0xFF08090B),
+    onBackground = Color(0xFFE9EBEE),
+    surface = Color(0xFF101114),
+    onSurface = Color(0xFFE9EBEE),
+    surfaceContainerLowest = Color(0xFF050607),
+    surfaceContainerLow = Color(0xFF0C0D10),
+    surfaceContainer = Color(0xFF131518),
+    surfaceContainerHigh = Color(0xFF1B1D21),
+    surfaceContainerHighest = Color(0xFF23262B),
+    surfaceVariant = Color(0xFF181A1E),
+    onSurfaceVariant = Color(0xFF848892),
+    outline = Color(0xFF3E424A),
+    outlineVariant = Color(0xFF22252A),
     error = Color(0xFFE06C75),
     onError = Color.White,
     surfaceTint = Color.Transparent,
 )
 
-// 3. Холодная сталь (серо-синий минимализм)
+// 4. Холодная сталь (серо-синий минимализм)
 private val SlateSteelScheme = darkColorScheme(
     primary = Color(0xFF7B93B2),
     onPrimary = Color(0xFF091019),
@@ -182,7 +212,7 @@ private val SlateSteelScheme = darkColorScheme(
     surfaceTint = Color.Transparent,
 )
 
-// 4. Глубокий винный рубин
+// 5. Глубокий винный рубин
 private val VelvetRubyScheme = darkColorScheme(
     primary = Color(0xFFAD2048),
     onPrimary = Color.White,
@@ -212,7 +242,7 @@ private val VelvetRubyScheme = darkColorScheme(
     surfaceTint = Color.Transparent,
 )
 
-// 5. Дымчатый аметист
+// 6. Дымчатый аметист
 private val SmokedAmethystScheme = darkColorScheme(
     primary = Color(0xFF8A63D2),
     onPrimary = Color.White,
@@ -243,8 +273,9 @@ private val SmokedAmethystScheme = darkColorScheme(
 )
 
 val CrimsonThemes = listOf(
-    CrimsonThemeOption("crimson", "CRIMSON", Color(0xFFC41E30), Color(0xFF0A090B), CrimsonRefinedScheme),
-    CrimsonThemeOption("ash", "Пепел (Серый)", Color(0xFFA8AFBD), Color(0xFF0B0C0E), AshMonochromeScheme),
+    CrimsonThemeOption("helios", "HELIOS · Пепел", Color(0xFFB8BFC9), Color(0xFF0A0B0D), HeliosAshScheme),
+    CrimsonThemeOption("crimson", "CRIMSON · Алый", Color(0xFFC41E30), Color(0xFF0A090B), CrimsonRefinedScheme),
+    CrimsonThemeOption("graphite", "Графит", Color(0xFF91969F), Color(0xFF08090B), GraphiteMonoScheme),
     CrimsonThemeOption("slate", "Сталь", Color(0xFF7B93B2), Color(0xFF090B0E), SlateSteelScheme),
     CrimsonThemeOption("ruby", "Рубин", Color(0xFFAD2048), Color(0xFF0B080A), VelvetRubyScheme),
     CrimsonThemeOption("amethyst", "Аметист", Color(0xFF8A63D2), Color(0xFF0A090D), SmokedAmethystScheme),
@@ -270,26 +301,27 @@ private fun ColorScheme.withSmartAmoled(enabled: Boolean): ColorScheme {
 object MRTTColors {
     val connected = Color(0xFF4CAF50)
     val warning = Color(0xFFFFA726)
-    val terminalBg = Color(0xFF101014)
-    val terminalBgDark = Color(0xFF070709)
-    val terminalText = Color(0xFFE4E4EA)
+    val terminalBg = Color(0xFF101115)
+    val terminalBgDark = Color(0xFF07080A)
+    val terminalText = Color(0xFFE6E8EE)
     val terminalGreen = Color(0xFF4CAF50)
     val terminalBlue = Color(0xFF64B5F6)
     val terminalRed = Color(0xFFE05260)
-    val terminalCounter = Color(0xFFC41E30)
+    val terminalCounter = Color(0xFFB8BFC9)
 }
 
 @Composable
 fun CrimsonTheme(
-    themeId: String = "crimson",
+    themeId: String = "helios",
     visualConfig: CrimsonVisualConfig = CrimsonVisualConfig(),
     content: @Composable () -> Unit,
 ) {
-    val option = CrimsonThemes.firstOrNull { it.id == themeId } ?: CrimsonThemes.first()
+    val normalizedId = if (themeId == "ash") "helios" else themeId
+    val option = CrimsonThemes.firstOrNull { it.id == normalizedId } ?: CrimsonThemes.first()
     val colorScheme = option.scheme.withSmartAmoled(visualConfig.amoledBlack)
     val view = LocalView.current
     if (!view.isInEditMode) {
-        LaunchedEffect(view, themeId, visualConfig.amoledBlack) {
+        LaunchedEffect(view, normalizedId, visualConfig.amoledBlack) {
             val window = (view.context as? Activity)?.window ?: return@LaunchedEffect
             window.statusBarColor = Color.Transparent.toArgb()
             window.navigationBarColor = Color.Transparent.toArgb()
@@ -329,6 +361,6 @@ fun CrimsonTheme(
 fun MRTTTheme(
     themeMode: String = "dark",
     dynamicColor: Boolean = false,
-    themePalette: String = "crimson",
+    themePalette: String = "helios",
     content: @Composable () -> Unit,
 ) = CrimsonTheme(themeId = themePalette, content = content)

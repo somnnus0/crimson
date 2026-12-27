@@ -18,7 +18,7 @@ namespace CrimsonDesktop;
 
 public partial class MainWindow : Window
 {
-    public const string AppVersion = "1.3.3";
+    public const string AppVersion = "1.4.0";
 
     private static readonly string[] SteamDeadlockCidrs =
     {
@@ -92,7 +92,7 @@ public partial class MainWindow : Window
 
         var handler = new HttpClientHandler { UseProxy = false };
         _http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(15) };
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"CRIMSON-Desktop/{AppVersion}");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd($"HELIOS-Desktop/{AppVersion}");
 
         SourceInitialized += (_, _) => ApplyWindows11Chrome();
         Loaded += async (_, _) => await InitAsync();
@@ -107,7 +107,7 @@ public partial class MainWindow : Window
         _ = DwmSetWindowAttribute(hwnd, 20, ref dark, sizeof(int));
         int round = 2; // DWMWCP_ROUND
         _ = DwmSetWindowAttribute(hwnd, 33, ref round, sizeof(int));
-        int borderColor = 0x00262228; // Subtle obsidian border (BGR)
+        int borderColor = 0x002B2622; // Subtle ash-titanium border (BGR)
         _ = DwmSetWindowAttribute(hwnd, 34, ref borderColor, sizeof(int));
     }
 
@@ -157,14 +157,14 @@ public partial class MainWindow : Window
 
         var menu = new System.Windows.Forms.ContextMenuStrip();
         menu.Items.Add(_trayToggleItem);
-        menu.Items.Add("Открыть CRIMSON", null, (_, _) => Dispatcher.Invoke(RestoreFromTray));
+        menu.Items.Add("Открыть HELIOS", null, (_, _) => Dispatcher.Invoke(RestoreFromTray));
         menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
         menu.Items.Add("Выход", null, (_, _) => Dispatcher.Invoke(ExitCompletely));
 
         _trayIcon = new System.Windows.Forms.NotifyIcon
         {
             Icon = icon,
-            Text = $"CRIMSON v{AppVersion} — Отключено",
+            Text = $"HELIOS v{AppVersion} — Отключено",
             Visible = true,
             ContextMenuStrip = menu
         };
@@ -307,10 +307,10 @@ public partial class MainWindow : Window
                         _trayToggleItem.Text = _vpnState == "connected" ? "Отключить" : "Подключить";
                     if (_trayIcon != null)
                         _trayIcon.Text = _vpnState == "connected"
-                            ? $"CRIMSON v{AppVersion} — Подключено"
+                            ? $"HELIOS v{AppVersion} — Подключено"
                             : _vpnState == "connecting"
-                                ? $"CRIMSON v{AppVersion} — Подключение…"
-                                : $"CRIMSON v{AppVersion} — Отключено";
+                                ? $"HELIOS v{AppVersion} — Подключение…"
+                                : $"HELIOS v{AppVersion} — Отключено";
                 });
             }
             else if (evType == "stats")
@@ -735,7 +735,7 @@ public partial class MainWindow : Window
         try
         {
             PostToWeb(new { type = "update_progress", text = "Скачивание установщика…" });
-            var tmpExe = Path.Combine(Path.GetTempPath(), "CRIMSON-Setup-Update.exe");
+            var tmpExe = Path.Combine(Path.GetTempPath(), "HELIOS-Setup-Update.exe");
             using var resp = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
             resp.EnsureSuccessStatusCode();
             var total = resp.Content.Headers.ContentLength ?? -1L;

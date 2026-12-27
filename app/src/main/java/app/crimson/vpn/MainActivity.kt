@@ -171,7 +171,7 @@ class MainActivity : ComponentActivity() {
                 if (uri != null) {
                     val scheme = uri.scheme?.lowercase()
                     when (scheme) {
-                        "crimson" -> pendingCrimsonLink.value = uri.toString()
+                        "crimson", "helios" -> pendingCrimsonLink.value = uri.toString()
                         "awg", "wireguard" -> {
                             val parsed = AwgParser.parse(uri.toString())
                             if (parsed != null) {
@@ -484,11 +484,11 @@ fun MainScreen(settingsStore: SettingsStore) {
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "CRIMSON",
+                                    text = "HELIOS",
                                     fontFamily = AppFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 19.sp,
-                                    letterSpacing = 1.4.sp,
+                                    letterSpacing = 2.2.sp,
                                     color = MaterialTheme.colorScheme.onBackground,
                                 )
                                 Spacer(Modifier.width(7.dp))

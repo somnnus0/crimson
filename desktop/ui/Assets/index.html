@@ -3,25 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CRIMSON</title>
+<title>HELIOS</title>
 <style>
 :root {
-  --bg: #09080B;
-  --surface: #131218;
-  --surface-hi: #1C1B23;
-  --primary: #C41E30;
-  --primary-rgb: 196, 30, 48;
-  --secondary: #E03D4F;
-  --secondary-rgb: 224, 61, 79;
-  --tertiary: #D8AD76;
-  --text: #F4F4F7;
-  --muted: #8E8E99;
-  --border: rgba(255,255,255,0.095);
+  --bg: #0A0B0D;
+  --surface: #121418;
+  --surface-hi: #1B1E25;
+  --primary: #B8BFC9;
+  --primary-rgb: 184, 191, 201;
+  --on-primary: #0B0C0E;
+  --secondary: #DDE2EA;
+  --secondary-rgb: 221, 226, 234;
+  --tertiary: #8C95A3;
+  --text: #EDF0F5;
+  --muted: #8D939F;
+  --border: rgba(255,255,255,0.105);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --glass-top: rgba(22, 22, 29, 0.72);
-  --glass-bot: rgba(12, 12, 16, 0.84);
+  --glass-top: rgba(21, 23, 28, 0.74);
+  --glass-bot: rgba(11, 13, 17, 0.86);
   --glass-blur: 18px;
-  --glass-sheen: 0.085;
+  --glass-sheen: 0.095;
   --glow-factor: 0.55;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-drag: none; }
@@ -61,7 +62,7 @@ html, body {
 }
 .brand-title {
   font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
-  font-weight: 700; font-size: 16.5px; letter-spacing: 2px;
+  font-weight: 700; font-size: 16.5px; letter-spacing: 2.8px;
 }
 .brand-ver {
   font-size: 10.5px; color: var(--muted); font-weight: 600;
@@ -281,7 +282,7 @@ body.style-flat .glass.selected {
 .btn:active { transform: scale(0.96); }
 .btn-primary {
   background: linear-gradient(180deg, var(--secondary), var(--primary));
-  color: #fff; box-shadow: 0 4px 16px rgba(var(--primary-rgb), 0.30);
+  color: var(--on-primary); box-shadow: 0 4px 16px rgba(var(--primary-rgb), 0.24);
 }
 .btn-primary:hover { filter: brightness(1.08); }
 .btn-ghost {
@@ -304,8 +305,8 @@ body.style-flat .glass.selected {
   box-shadow: 0 1px 4px rgba(0,0,0,0.4);
   transition: transform .24s var(--ease);
 }
-.switch.on { background: var(--primary); box-shadow: 0 0 12px rgba(var(--primary-rgb), 0.45); }
-.switch.on::after { transform: translateX(18px); }
+.switch.on { background: var(--primary); box-shadow: 0 0 12px rgba(var(--primary-rgb), 0.40); }
+.switch.on::after { transform: translateX(18px); background: var(--on-primary); }
 .field {
   width: 100%; border-radius: 12px; padding: 9px 12px;
   background: rgba(255,255,255,0.045); border: 1px solid rgba(255,255,255,0.11);
@@ -401,12 +402,14 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
 
     <div class="drag-zone">
       <svg id="brand-logo" width="26" height="26" viewBox="0 0 32 32">
-        <path d="M16 2L28 7L26.5 21C25.6 25.8 21.1 29 16 31C10.9 29 6.4 25.8 5.5 21L4 7L16 2Z" fill="#171014" stroke="var(--primary)" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M16 9.5L21.5 16L16 22.8L10.5 16Z" fill="var(--secondary)"/>
+        <circle cx="16" cy="16" r="12.5" fill="#111318" stroke="var(--primary)" stroke-width="2"/>
+        <path d="M16 1.5V5M16 27V30.5M1.5 16H5M27 16H30.5" stroke="var(--secondary)" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="16" cy="16" r="6.8" fill="var(--secondary)"/>
+        <circle cx="14.2" cy="17.6" r="5.0" fill="#0E1015"/>
       </svg>
       <div id="home-title-box" style="display:flex;align-items:center;gap:8px">
-        <span class="brand-title">CRIMSON</span>
-        <span id="ver-label" class="brand-ver">v1.3.2</span>
+        <span class="brand-title">HELIOS</span>
+        <span id="ver-label" class="brand-ver">v1.4.0</span>
       </div>
       <div id="sub-title" class="nav-title" style="display:none">Настройки</div>
     </div>
@@ -485,7 +488,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
         <!-- Channel Card -->
         <div class="card glass">
           <div class="card-head" onclick="toggleHomeCard()">
-            <div class="card-title">Канал CRIMSON · Безлимит ∞</div>
+            <div class="card-title">Канал HELIOS · Безлимит ∞</div>
             <div class="mini-circle" title="Проверить IP и канал" onclick="event.stopPropagation(); quickCheck()">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             </div>
@@ -496,15 +499,15 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
           <div id="home-card-body" class="collapse-body open">
             <div class="collapse-inner">
               <div class="feat">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#FFB74D" stroke-width="2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2" stroke-linecap="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                 <span>Без рекламы на YouTube и сайтах (AdGuard 480k)</span>
               </div>
               <div class="feat">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 <span id="route-badge">Весь трафик (включая Steam и игры) идёт через VPN</span>
               </div>
               <div class="feat">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#66BB6A" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--secondary)" stroke-width="2" stroke-linecap="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
                 <span>Нативный Wintun TUN · без системного прокси</span>
               </div>
               <div class="divider"></div>
@@ -531,7 +534,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
           </div>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
         </div>
-        <div class="dock-paste glass" title="Вставить ключ из буфера (crimson://, awg://, .conf)" onclick="pasteFromClipboard()">
+        <div class="dock-paste glass" title="Вставить ключ из буфера (helios://, crimson://, awg://, .conf)" onclick="pasteFromClipboard()">
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
         </div>
       </div>
@@ -604,7 +607,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
           <div class="card-sub">Нажмите «Проверить» для диагностики IP, отклика, AdGuard и прокси.</div>
         </div>
       </div>
-      <div class="sec-lbl" style="padding-left:2px">Журнал ядра CRIMSON</div>
+      <div class="sec-lbl" style="padding-left:2px">Журнал ядра HELIOS</div>
       <div id="log-box" class="log-box">Ожидание запуска туннеля…</div>
     </div>
 
@@ -614,7 +617,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
       <div class="card glass" style="margin-top:0">
         <div class="card-head" onclick="toggleSec('sec-upd')">
           <div class="card-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></div>
-          <div style="flex:1"><div class="card-title">Обновления CRIMSON</div><div id="upd-sub" class="card-sub">Версия 1.3.2 · GitHub Releases</div></div>
+          <div style="flex:1"><div class="card-title">Обновления HELIOS</div><div id="upd-sub" class="card-sub">Версия 1.4.0 · GitHub Releases</div></div>
           <div class="mini-circle"><svg id="chev-sec-upd" class="chevron open" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg></div>
         </div>
         <div id="sec-upd" class="collapse-body open">
@@ -638,7 +641,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
         <div id="sec-conn" class="collapse-body">
           <div class="collapse-inner">
             <div class="switch-row">
-              <div class="switch-txt"><div class="switch-title">Запуск вместе с Windows</div><div class="switch-sub">Открывать CRIMSON автоматически при старте ПК</div></div>
+              <div class="switch-txt"><div class="switch-title">Запуск вместе с Windows</div><div class="switch-sub">Открывать HELIOS автоматически при старте ПК</div></div>
               <div id="sw-autostart" class="switch" onclick="toggleAutostart()"></div>
             </div>
             <div class="switch-row">
@@ -663,7 +666,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
       <div class="card glass" style="margin-top:0">
         <div class="card-head" onclick="toggleSec('sec-theme')">
           <div class="card-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></div>
-          <div style="flex:1"><div class="card-title">Темы, свечение и жидкое стекло</div><div class="card-sub">Живое превью: 5 палитр, AMOLED, стекло, снежинки</div></div>
+          <div style="flex:1"><div class="card-title">Темы, свечение и жидкое стекло</div><div class="card-sub">Живое превью: HELIOS Пепел, CRIMSON, AMOLED, стекло, снежинки</div></div>
           <div class="mini-circle"><svg id="chev-sec-theme" class="chevron open" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg></div>
         </div>
         <div id="sec-theme" class="collapse-body open">
@@ -808,7 +811,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
               <button class="btn btn-primary" style="flex:1" onclick="openModal('modal-backup')">Бэкап ключей</button>
               <button class="btn btn-ghost" style="flex:1" onclick="resetTraffic()">Сбросить трафик</button>
             </div>
-            <button class="btn btn-ghost" style="width:100%;color:#F06262" onclick="send('exit')">Выйти из CRIMSON полностью</button>
+            <button class="btn btn-ghost" style="width:100%;color:#F06262" onclick="send('exit')">Выйти из HELIOS полностью</button>
           </div>
         </div>
       </div>
@@ -826,12 +829,12 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
 <!-- Modal: What's New -->
 <div id="modal-whatsnew" class="modal-backdrop" onclick="if(event.target===this) closeModals()">
   <div class="modal-card glass">
-    <div class="card-title" style="font-size:15px">Что нового в CRIMSON v1.3.2</div>
-    <div style="display:flex;flex-direction:column;gap:7px;font-size:12.4px;color:rgba(244,244,247,0.88)">
-      <div>• Нативное перетаскивание окна Windows и плавная анимация сворачивания.</div>
-      <div>• Steam и игры снова работают через финский VPN по умолчанию (обход — опция в «Маршрутизации»).</div>
-      <div>• Настоящее матовое жидкое стекло с GPU-размытием, чистые SVG-иконки и ❄ Снежинки.</div>
-      <div>• Полный набор настроек: Свой DNS, Компактный режим, Скрытие IP, Автореконнект, Тест скорости и AES-256 бэкап ключей.</div>
+    <div class="card-title" style="font-size:15px">Что нового в HELIOS v1.4.0</div>
+    <div style="display:flex;flex-direction:column;gap:7px;font-size:12.4px;color:rgba(237,240,245,0.88)">
+      <div>• Новый фирменный стиль <b>HELIOS</b> — холодный пепельно-титановый монохром, обновлённое дымчатое жидкое стекло и логотип солнечного затмения.</div>
+      <div>• Классическая красная палитра <b>CRIMSON</b> сохранена в выборе тем + добавлена строгая палитра <b>Графит</b>.</div>
+      <div>• Полное сохранение ключей, настроек и автообновление поверх предыдущей версии.</div>
+      <div>• Поддержка ссылок <code>helios://</code>, <code>crimson://</code>, <code>awg://</code> и <code>.conf</code>.</div>
     </div>
     <button class="btn btn-primary" style="width:100%;margin-top:4px" onclick="closeModals()">Отлично</button>
   </div>
@@ -854,7 +857,7 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
 <div id="modal-backup" class="modal-backdrop" onclick="if(event.target===this) closeModals()">
   <div class="modal-card glass">
     <div class="card-title" style="font-size:15px">Резервная копия ключей (AES-256)</div>
-    <div class="card-sub">Совместима с CRIMSON Android (PBKDF2 + AES-GCM).</div>
+    <div class="card-sub">Совместима с HELIOS Android (PBKDF2 + AES-GCM).</div>
     <input id="bkp-pass" class="field" type="password" placeholder="Пароль (от 4 символов)" maxlength="64"/>
     <button class="btn btn-primary" style="width:100%" onclick="exportBackup()">Экспортировать в буфер</button>
     <textarea id="bkp-import" class="field" placeholder="Вставьте CRIMSON-BACKUP-V2:…" style="min-height:60px"></textarea>
@@ -868,16 +871,17 @@ textarea.field { min-height: 74px; resize: vertical; font-family: Consolas, mono
 
 <script>
 const THEMES = [
-  { id:'crimson',  title:'CRIMSON',       primary:'#C41E30', prgb:'196,30,48',   sec:'#E03D4F', srgb:'224,61,79',   bg:'#09080B' },
-  { id:'ash',      title:'Пепел (Серый)', primary:'#A8AFBD', prgb:'168,175,189', sec:'#C7CDD9', srgb:'199,205,217', bg:'#0B0C0E' },
-  { id:'slate',    title:'Сталь',         primary:'#7B93B2', prgb:'123,147,178', sec:'#9CB4D4', srgb:'156,180,212', bg:'#090B0E' },
-  { id:'ruby',     title:'Рубин',         primary:'#AD2048', prgb:'173,32,72',   sec:'#D43F6A', srgb:'212,63,106',  bg:'#0B080A' },
-  { id:'amethyst', title:'Аметист',       primary:'#8A63D2', prgb:'138,99,210',  sec:'#A786E6', srgb:'167,134,230', bg:'#0A090D' },
+  { id:'helios',   title:'HELIOS · Пепел', primary:'#B8BFC9', prgb:'184,191,201', onPrimary:'#0B0C0E', sec:'#DDE2EA', srgb:'221,226,234', bg:'#0A0B0D' },
+  { id:'crimson',  title:'CRIMSON · Алый', primary:'#C41E30', prgb:'196,30,48',   onPrimary:'#FFFFFF', sec:'#E03D4F', srgb:'224,61,79',   bg:'#0A090B' },
+  { id:'graphite', title:'Графит',         primary:'#91969F', prgb:'145,150,159', onPrimary:'#0A0B0D', sec:'#C5C9D0', srgb:'197,201,208', bg:'#08090B' },
+  { id:'slate',    title:'Сталь',          primary:'#7B93B2', prgb:'123,147,178', onPrimary:'#091019', sec:'#9CB4D4', srgb:'156,180,212', bg:'#090B0E' },
+  { id:'ruby',     title:'Рубин',          primary:'#AD2048', prgb:'173,32,72',   onPrimary:'#FFFFFF', sec:'#D43F6A', srgb:'212,63,106',  bg:'#0B080A' },
+  { id:'amethyst', title:'Аметист',        primary:'#8A63D2', prgb:'138,99,210',  onPrimary:'#FFFFFF', sec:'#A786E6', srgb:'167,134,230', bg:'#0A090D' },
 ];
 
 const state = {
-  stateVersion: 2,
-  version: '1.3.2',
+  stateVersion: 3,
+  version: '1.4.0',
   vpnState: 'disconnected',
   connectedSince: 0,
   userDisconnected: false,
@@ -887,7 +891,7 @@ const state = {
   homeCardOpen: true,
   profiles: [],
   activeId: null,
-  themeId: 'crimson',
+  themeId: 'helios',
   amoledBlack: false,
   glassStyle: 'liquid',
   glowLevel: 1,
@@ -930,7 +934,7 @@ function send(action, extra = {}) {
 
 function savePersistent() {
   const dump = {
-    stateVersion: 2,
+    stateVersion: 3,
     profiles: state.profiles, activeId: state.activeId,
     themeId: state.themeId, amoledBlack: state.amoledBlack, glassStyle: state.glassStyle,
     glowLevel: state.glowLevel, orbStyle: state.orbStyle, bgStyle: state.bgStyle,
@@ -1071,9 +1075,9 @@ function parseConfText(raw, fallbackName = 'Финляндия') {
 }
 function parseAnyKey(raw, fallbackName) {
   const t = (raw || '').trim();
-  if (/^crimson:\/\//i.test(t)) {
+  if (/^(crimson|helios):\/\//i.test(t)) {
     try {
-      let b64 = t.slice('crimson://'.length).trim().replace(/-/g, '+').replace(/_/g, '/');
+      let b64 = t.replace(/^(crimson|helios):\/\//i, '').trim().replace(/-/g, '+').replace(/_/g, '/');
       while (b64.length % 4) b64 += '=';
       const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
       const obj = JSON.parse(new TextDecoder().decode(bytes));
@@ -1142,7 +1146,7 @@ function runSpeedtest() {
   send('speedtest');
 }
 function copyDiag() {
-  const lines = [`CRIMSON Desktop v${state.version}`, `State: ${state.vpnState}`];
+  const lines = [`HELIOS Desktop v${state.version}`, `State: ${state.vpnState}`];
   if (state.lastDiag && state.lastDiag.steps) {
     state.lastDiag.steps.forEach(s => lines.push(`${s.ok ? 'OK' : 'FAIL'} ${s.title}: ${s.detail}`));
   }
@@ -1199,7 +1203,10 @@ async function importBackup() {
 }
 
 /* ── Theme & Settings ── */
-function getTheme() { return THEMES.find(t => t.id === state.themeId) || THEMES[0]; }
+function getTheme() {
+  const id = state.themeId === 'ash' ? 'helios' : state.themeId;
+  return THEMES.find(t => t.id === id) || THEMES[0];
+}
 function glowFactor() { return [0, 0.55, 0.95, 1.35][state.glowLevel] ?? 0.55; }
 
 function applyTheme() {
@@ -1208,15 +1215,16 @@ function applyTheme() {
   r.setProperty('--bg', state.amoledBlack ? '#000000' : th.bg);
   r.setProperty('--primary', th.primary);
   r.setProperty('--primary-rgb', th.prgb);
+  r.setProperty('--on-primary', th.onPrimary || '#FFFFFF');
   r.setProperty('--secondary', th.sec);
   r.setProperty('--secondary-rgb', th.srgb);
   r.setProperty('--glow-factor', glowFactor());
   if (state.amoledBlack) {
-    r.setProperty('--glass-top', 'rgba(10,10,14,0.78)');
-    r.setProperty('--glass-bot', 'rgba(4,4,6,0.90)');
+    r.setProperty('--glass-top', 'rgba(9,10,13,0.80)');
+    r.setProperty('--glass-bot', 'rgba(3,4,6,0.92)');
   } else {
-    r.setProperty('--glass-top', 'rgba(22,22,29,0.72)');
-    r.setProperty('--glass-bot', 'rgba(12,12,16,0.84)');
+    r.setProperty('--glass-top', 'rgba(21,23,28,0.74)');
+    r.setProperty('--glass-bot', 'rgba(11,13,17,0.86)');
   }
   document.body.classList.remove('style-liquid', 'style-frosted', 'style-flat');
   document.body.classList.add('style-' + state.glassStyle);
@@ -1437,7 +1445,7 @@ function renderOrbToCanvas(canvas, blend, busy, spin) {
   }
 
   if (state.orbStyle === 'neon') {
-    ctx.fillStyle = 'rgba(10,8,12,0.88)';
+    ctx.fillStyle = 'rgba(10,11,14,0.90)';
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = `rgba(${th.prgb},${(0.18 + 0.26 * blend) * glow})`;
     ctx.lineWidth = w * 0.036;
@@ -1450,8 +1458,8 @@ function renderOrbToCanvas(canvas, blend, busy, spin) {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(cx, cy, r * 1.09, 0, Math.PI * 2); ctx.stroke();
     const g = ctx.createRadialGradient(cx, cy - r * 0.25, 0, cx, cy, r * 1.2);
-    g.addColorStop(0, blend > 0.5 ? `rgba(${th.prgb},0.46)` : '#231A1F');
-    g.addColorStop(1, '#0A080C');
+    g.addColorStop(0, blend > 0.5 ? `rgba(${th.prgb},0.36)` : '#1E2128');
+    g.addColorStop(1, '#0A0B0E');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = blend > 0.5 ? th.sec : 'rgba(255,255,255,0.28)';
@@ -1459,9 +1467,9 @@ function renderOrbToCanvas(canvas, blend, busy, spin) {
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
   } else {
     const g = ctx.createRadialGradient(cx, cy + r * 0.14, r * 0.05, cx, cy, r * 1.15);
-    g.addColorStop(0, `rgba(${th.prgb},${0.16 + 0.34 * blend})`);
-    g.addColorStop(0.65, 'rgba(20,13,18,0.86)');
-    g.addColorStop(1, 'rgba(10,8,11,0.95)');
+    g.addColorStop(0, `rgba(${th.prgb},${0.13 + 0.28 * blend})`);
+    g.addColorStop(0.65, 'rgba(18,20,25,0.88)');
+    g.addColorStop(1, 'rgba(10,11,14,0.96)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
 
@@ -1645,7 +1653,7 @@ if (wv) {
   wv.addEventListener('message', ev => {
     const d = ev.data || {};
     if (d.type === 'init') {
-      state.version = d.version || '1.3.2';
+      state.version = d.version || '1.4.0';
       state.vpnState = d.vpnState || 'disconnected';
       state.autostart = !!d.autostart;
       document.getElementById('ver-label').textContent = 'v' + state.version;
@@ -1653,10 +1661,18 @@ if (wv) {
       if (d.savedState && typeof d.savedState === 'object') {
         const oldVer = d.savedState.stateVersion || 1;
         Object.assign(state, d.savedState);
-        // Migrate v1 -> v2: revert default Steam bypass so Steam works through Finland VPN!
+        if (state.themeId === 'ash') state.themeId = 'helios';
+        let migrated = false;
         if (oldVer < 2) {
           state.bypassSteam = false;
-          state.stateVersion = 2;
+          migrated = true;
+        }
+        if (oldVer < 3) {
+          state.themeId = 'helios';
+          migrated = true;
+        }
+        if (migrated) {
+          state.stateVersion = 3;
           savePersistent();
         }
         if (!['10.88.0.1','1.1.1.1','9.9.9.9'].includes(state.dns)) {
@@ -1723,7 +1739,7 @@ if (wv) {
     } else if (d.type === 'clipboard') {
       const p = parseAnyKey(d.text);
       if (p) upsertProfile(p);
-      else toast('Скопируйте ключ crimson://, awg:// или .conf из бота');
+      else toast('Скопируйте ключ helios://, crimson://, awg:// или .conf из бота');
     } else if (d.type === 'imported_file') {
       const p = parseAnyKey(d.content, d.name);
       if (p) upsertProfile(p);
@@ -1753,7 +1769,7 @@ if (wv) {
         state.updateIsSetup = !!d.isSetupExe;
         document.getElementById('upd-dot').classList.add('show');
         document.getElementById('upd-banner').classList.add('show');
-        document.getElementById('upd-banner-title').textContent = `Установить CRIMSON v${d.latest}`;
+        document.getElementById('upd-banner-title').textContent = `Установить HELIOS v${d.latest}`;
         document.getElementById('upd-status').innerHTML = state.updateIsSetup
           ? `<b style="color:var(--secondary)">Доступна v${d.latest}</b> · <a href="#" style="color:#fff" onclick="openUpdateUrl();return false">Установить сейчас</a>`
           : `<b style="color:var(--secondary)">Доступна v${d.latest}</b> — нажмите для загрузки.`;

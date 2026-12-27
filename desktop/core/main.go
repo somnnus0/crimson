@@ -523,7 +523,7 @@ func main() {
 		os.Exit(0)
 	}()
 
-	emit(Event{Type: "ready", Message: "CRIMSON Core v1.3.0"})
+	emit(Event{Type: "ready", Message: "HELIOS Core v1.4.0"})
 
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)

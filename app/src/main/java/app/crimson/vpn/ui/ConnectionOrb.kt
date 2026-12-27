@@ -162,7 +162,7 @@ internal fun ConnectionOrb(
             when (orbStyle) {
                 "neon" -> {
                     // Неоновый контур
-                    drawCircle(color = Color(0xFF0B080B).copy(alpha = 0.85f), radius = r, center = Offset(cx, cy))
+                    drawCircle(color = Color(0xFF0A0B0E).copy(alpha = 0.88f), radius = r, center = Offset(cx, cy))
                     if (connected || glow > 0.5f) {
                         drawCircle(
                             color = colors.primary.copy(alpha = (if (connected) 0.35f else 0.14f) * glow),
@@ -173,7 +173,7 @@ internal fun ConnectionOrb(
                     }
                     drawCircle(
                         brush = Brush.sweepGradient(
-                            listOf(colors.primary, colors.secondary, Color.White.copy(alpha = 0.7f), colors.primary),
+                            listOf(colors.primary, colors.secondary, Color.White.copy(alpha = 0.72f), colors.primary),
                             center = Offset(cx, cy),
                         ),
                         radius = r,
@@ -182,19 +182,19 @@ internal fun ConnectionOrb(
                     )
                 }
                 "rings" -> {
-                    // Двойное кольцо
+                    // Двойное кольцо (орбита HELIOS)
                     drawCircle(
-                        color = if (connected) colors.primary.copy(alpha = 0.30f) else Color.White.copy(alpha = 0.08f),
-                        radius = r * 1.07f,
+                        color = if (connected) colors.primary.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.09f),
+                        radius = r * 1.08f,
                         center = Offset(cx, cy),
                         style = Stroke(width = 1.dp.toPx()),
                     )
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = if (connected) {
-                                listOf(colors.primary.copy(alpha = 0.45f), Color(0xFF19090D), Color(0xFF0C090C))
+                                listOf(colors.primary.copy(alpha = 0.36f), colors.primaryContainer.copy(alpha = 0.85f), Color(0xFF0A0B0E))
                             } else {
-                                listOf(Color(0xFF21181C), Color(0xFF120E11), Color(0xFF0B090C))
+                                listOf(Color(0xFF1F2229), Color(0xFF121418), Color(0xFF0A0B0E))
                             },
                             center = Offset(cx, cy - r * 0.25f),
                             radius = r * 1.3f,
@@ -206,7 +206,7 @@ internal fun ConnectionOrb(
                         brush = Brush.verticalGradient(
                             listOf(
                                 if (connected) colors.secondary else Color.White.copy(alpha = 0.32f),
-                                colors.primary.copy(alpha = if (connected) 0.75f else 0.25f),
+                                colors.primary.copy(alpha = if (connected) 0.72f else 0.24f),
                             ),
                             startY = cy - r,
                             endY = cy + r,
@@ -217,20 +217,20 @@ internal fun ConnectionOrb(
                     )
                 }
                 else -> {
-                    // "lens" (по умолчанию): Оптическая стеклянная линза Liquid Glass
+                    // "lens" (по умолчанию): Оптическая дымчатая линза Liquid Glass
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = if (connected) {
                                 listOf(
-                                    colors.primary.copy(alpha = 0.42f),
-                                    colors.primaryContainer.copy(alpha = 0.80f),
-                                    Color(0xFF120A0E).copy(alpha = 0.92f),
+                                    colors.primary.copy(alpha = 0.34f),
+                                    colors.primaryContainer.copy(alpha = 0.84f),
+                                    Color(0xFF0C0E12).copy(alpha = 0.94f),
                                 )
                             } else {
                                 listOf(
-                                    Color(0xFF2B181E).copy(alpha = 0.55f),
-                                    Color(0xFF180F14).copy(alpha = 0.78f),
-                                    Color(0xFF0E0A0D).copy(alpha = 0.90f),
+                                    Color(0xFF21242B).copy(alpha = 0.62f),
+                                    Color(0xFF13151A).copy(alpha = 0.84f),
+                                    Color(0xFF0A0B0E).copy(alpha = 0.94f),
                                 )
                             },
                             center = Offset(cx, cy + r * 0.15f),
@@ -246,7 +246,7 @@ internal fun ConnectionOrb(
                     clipPath(circleClip) {
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(Color.White.copy(alpha = 0.20f), Color.Transparent),
+                                colors = listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
                                 center = Offset(cx - r * 0.18f, cy - r * 0.72f),
                                 radius = r * 0.95f,
                             ),
@@ -258,7 +258,7 @@ internal fun ConnectionOrb(
                     drawCircle(
                         brush = Brush.verticalGradient(
                             colors = if (connected) {
-                                listOf(Color.White.copy(alpha = 0.62f), colors.secondary.copy(alpha = 0.85f), colors.primary.copy(alpha = 0.40f))
+                                listOf(Color.White.copy(alpha = 0.68f), colors.secondary.copy(alpha = 0.85f), colors.primary.copy(alpha = 0.42f))
                             } else {
                                 listOf(Color.White.copy(alpha = 0.36f), Color.White.copy(alpha = 0.08f), colors.primary.copy(alpha = 0.22f))
                             },
@@ -361,25 +361,53 @@ internal fun CrimsonShieldLogo(size: Dp = 32.dp) {
     Canvas(modifier = Modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height
-        val shield = Path().apply {
-            moveTo(w * 0.50f, h * 0.06f)
-            lineTo(w * 0.88f, h * 0.22f)
-            lineTo(w * 0.83f, h * 0.66f)
-            cubicTo(w * 0.80f, h * 0.81f, w * 0.66f, h * 0.91f, w * 0.50f, h * 0.97f)
-            cubicTo(w * 0.34f, h * 0.91f, w * 0.20f, h * 0.81f, w * 0.17f, h * 0.66f)
-            lineTo(w * 0.12f, h * 0.22f)
-            close()
-        }
-        drawPath(shield, color = Color(0xFF171014))
-        drawPath(shield, color = primary, style = Stroke(width = w * 0.075f, join = StrokeJoin.Round))
-        val diamond = Path().apply {
-            moveTo(w * 0.50f, h * 0.29f)
-            lineTo(w * 0.67f, h * 0.50f)
-            lineTo(w * 0.50f, h * 0.72f)
-            lineTo(w * 0.33f, h * 0.50f)
-            close()
-        }
-        drawPath(diamond, brush = Brush.verticalGradient(listOf(secondary, primary)))
+        val cx = w * 0.50f
+        val cy = h * 0.50f
+        val outerR = w * 0.42f
+        val innerR = w * 0.24f
+
+        // Obsidian eclipse base
+        drawCircle(color = Color(0xFF111318), radius = outerR, center = Offset(cx, cy))
+        // Subtle solar corona halo
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(secondary.copy(alpha = 0.26f), primary.copy(alpha = 0.10f), Color.Transparent),
+                center = Offset(cx, cy),
+                radius = outerR * 1.15f,
+            ),
+            radius = outerR,
+            center = Offset(cx, cy),
+        )
+        // Precision outer ring
+        drawCircle(
+            brush = Brush.linearGradient(
+                listOf(secondary, primary.copy(alpha = 0.55f), secondary.copy(alpha = 0.85f)),
+                start = Offset(cx - outerR, cy - outerR),
+                end = Offset(cx + outerR, cy + outerR),
+            ),
+            radius = outerR,
+            center = Offset(cx, cy),
+            style = Stroke(width = w * 0.072f),
+        )
+        // Cardinal solar rays (4 crisp micro ticks)
+        val tickStroke = w * 0.062f
+        val tIn = outerR * 0.78f
+        val tOut = outerR * 1.08f
+        drawLine(secondary, Offset(cx, cy - tOut), Offset(cx, cy - tIn), strokeWidth = tickStroke, cap = StrokeCap.Round)
+        drawLine(primary, Offset(cx, cy + tIn), Offset(cx, cy + tOut), strokeWidth = tickStroke, cap = StrokeCap.Round)
+        drawLine(primary, Offset(cx - tOut, cy), Offset(cx - tIn, cy), strokeWidth = tickStroke, cap = StrokeCap.Round)
+        drawLine(secondary, Offset(cx + tIn, cy), Offset(cx + tOut, cy), strokeWidth = tickStroke, cap = StrokeCap.Round)
+        // Central eclipsed sun core (crescent highlight + dark disc)
+        drawCircle(
+            brush = Brush.verticalGradient(listOf(secondary, primary)),
+            radius = innerR,
+            center = Offset(cx, cy),
+        )
+        drawCircle(
+            color = Color(0xFF0E1015),
+            radius = innerR * 0.72f,
+            center = Offset(cx - innerR * 0.22f, cy + innerR * 0.18f),
+        )
     }
 }
 

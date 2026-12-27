@@ -148,7 +148,7 @@ object CrimsonController {
                 val pingOk = nowRx > startRx + 512L || measureRealPing() > 0L
                 if (!pingOk && (AwgManager.running.value || AwgManager.isConnecting.value)) {
                     _autoStatusHint.value = "Авто: переход на Обход БС…"
-                    TunnelManager.addNetworkLog("[CRIMSON] Авто: AWG заблокирован на мобильной сети → Обход БС")
+                    TunnelManager.addNetworkLog("[HELIOS] Авто: AWG заблокирован на мобильной сети → Обход БС")
                     startTurnProfile(app, location, profilesStore, watchWifiReturn = true)
                 } else {
                     _autoStatusHint.value = ""
@@ -197,7 +197,7 @@ object CrimsonController {
                 if (!CrimsonDiagnostics.isOnCellular(app)) {
                     wifiStreak++
                     if (wifiStreak >= 2) {
-                        TunnelManager.addNetworkLog("[CRIMSON] Появился Wi-Fi → переход с Обхода БС на быстрый AmneziaWG")
+                        TunnelManager.addNetworkLog("[HELIOS] Появился Wi-Fi → переход с Обхода БС на быстрый AmneziaWG")
                         _autoStatusHint.value = "Авто: возврат на Wi-Fi (AWG)…"
                         TunnelControl.stopMrttOnly(app)
                         delay(450L)
@@ -264,7 +264,7 @@ object CrimsonController {
                 mrttOn -> "Обход БС активен (потоков: ${TunnelManager.activeWorkers.value})"
                 else -> "VPN отключён — включите на главном экране"
             }
-            steps.add(DiagStepResult("Туннель CRIMSON", vpnOn, tunnelDetail))
+            steps.add(DiagStepResult("Туннель HELIOS", vpnOn, tunnelDetail))
 
             // 3. Отклик сети
             pingMs = measureRealPing()
@@ -330,7 +330,7 @@ object CrimsonController {
         val loc = LocationStore.activeLocation(context)
         val diag = _fullDiag.value
         val sb = StringBuilder()
-        sb.append("CRIMSON v").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
+        sb.append("HELIOS v").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(")\n")
         sb.append("Android ").append(Build.VERSION.RELEASE).append(" (SDK ").append(Build.VERSION.SDK_INT).append(") · ").append(Build.MODEL).append("\n")
         sb.append("Локация: ").append(loc.name).append(" (").append(loc.preferredMode.label).append(")\n")
         sb.append("Активен: AWG=").append(AwgManager.running.value).append(", БС=").append(TunnelManager.running.value).append("\n")

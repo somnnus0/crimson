@@ -181,7 +181,7 @@ internal fun CrimsonLocationsScreen(
             }
             return
         }
-        Toast.makeText(context, "Поддерживаются crimson://, awg://, .conf и mrtt://", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, "Поддерживаются helios://, crimson://, awg://, .conf и mrtt://", Toast.LENGTH_LONG).show()
     }
 
     Column(
@@ -197,7 +197,7 @@ internal fun CrimsonLocationsScreen(
         ) {
             Button(
                 onClick = ::pasteAnyKey,
-                colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(Icons.Filled.ContentPaste, contentDescription = null, modifier = Modifier.size(17.dp))
@@ -458,7 +458,7 @@ internal fun CrimsonSettingsScreen(
         // 1. Обновления (GitHub Releases + Зеркало VPS)
         CollapsibleCard(
             icon = Icons.Filled.SystemUpdate,
-            title = "Обновления CRIMSON",
+            title = "Обновления HELIOS",
             subtitle = "Версия ${BuildConfig.VERSION_NAME} · GitHub Releases + VPS",
             initiallyExpanded = true,
         ) {
@@ -476,7 +476,7 @@ internal fun CrimsonSettingsScreen(
                     }
                     Button(
                         onClick = { scope.launch { CrimsonUpdater.downloadAndInstall(context, st.info) } },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                         modifier = Modifier.fillMaxWidth(),
                     ) { Text("Скачать и установить ${st.info.versionName}") }
                 }
@@ -490,9 +490,9 @@ internal fun CrimsonSettingsScreen(
                 }
                 is UpdateUiState.ReadyToInstall -> Button(
                     onClick = { CrimsonUpdater.launchInstaller(context, st.apkFile) },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32), contentColor = Color.White),
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Установить CRIMSON ${st.info.versionName}") }
+                ) { Text("Установить HELIOS ${st.info.versionName}") }
                 is UpdateUiState.Error -> Text(st.message, style = MaterialTheme.typography.bodySmall, color = colors.error)
                 UpdateUiState.Idle -> Unit
             }
@@ -504,7 +504,7 @@ internal fun CrimsonSettingsScreen(
                 Button(
                     enabled = updateState !is UpdateUiState.Checking && updateState !is UpdateUiState.Downloading,
                     onClick = { scope.launch { CrimsonUpdater.checkForUpdate(silent = false) } },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                     modifier = Modifier.weight(1f),
                 ) { Text("Проверить") }
                 OutlinedButton(
@@ -535,7 +535,7 @@ internal fun CrimsonSettingsScreen(
             SettingSwitch("Автоподключение при включении телефона", "Поднимает VPN сразу после загрузки Android", autoBoot) {
                 CrimsonPrefs.setAutoConnectOnBoot(context, it)
             }
-            SettingSwitch("Автоподключение при запуске CRIMSON", "Сразу подключается при открытии приложения", autoLaunch) {
+            SettingSwitch("Автоподключение при запуске HELIOS", "Сразу подключается при открытии приложения", autoLaunch) {
                 CrimsonPrefs.setAutoConnectOnLaunch(context, it)
             }
             SettingSwitch("Автореконнект при обрыве", "Восстанавливает канал при потере связи", autoReconnect) {
@@ -557,11 +557,11 @@ internal fun CrimsonSettingsScreen(
             }
         }
 
-        // 3. Оформление и персонализация (5 тёмных тем, включая AMOLED #000000)
+        // 3. Оформление и персонализация (6 тёмных тем: HELIOS Пепел, CRIMSON Алый, Графит, Сталь, Рубин, Аметист)
         CollapsibleCard(
             icon = Icons.Filled.Palette,
             title = "Темы, свечение и жидкое стекло",
-            subtitle = "Живое превью: палитры, AMOLED, стекло, свечение, частицы",
+            subtitle = "Живое превью: HELIOS Пепел, CRIMSON, AMOLED, стекло, снежинки",
         ) {
             CustomizationLivePreview()
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -719,7 +719,7 @@ internal fun CrimsonSettingsScreen(
                         AwgStore.setDnsPreset(context, CrimsonDnsPreset.CUSTOM, customDnsInput)
                         Toast.makeText(context, "Свой DNS сохранён", Toast.LENGTH_SHORT).show()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Сохранить DNS") }
             }
@@ -745,7 +745,7 @@ internal fun CrimsonSettingsScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = { showBackupDialog = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(Icons.Filled.Backup, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -888,7 +888,10 @@ private fun SettingSwitch(title: String, subtitle: String, checked: Boolean, onC
         Switch(
             checked = checked,
             onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = MaterialTheme.colorScheme.primary),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+            ),
         )
     }
 }
@@ -919,7 +922,7 @@ private fun EncryptedBackupDialog(onClose: () -> Unit) {
                         runCatching {
                             val enc = CrimsonBackup.exportEncrypted(context, password)
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("CRIMSON Backup", enc))
+                            cm.setPrimaryClip(ClipData.newPlainText("HELIOS Backup", enc))
                             status = "Зашифрованная копия скопирована в буфер обмена!"
                         }.onFailure { status = "Ошибка экспорта: ${it.message}" }
                     },
@@ -980,10 +983,10 @@ internal fun CrimsonDiagnosticsScreen() {
                     Button(
                         enabled = !busy,
                         onClick = { scope.launch { CrimsonController.runFullDiagnostics() } },
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.primary, contentColor = colors.onPrimary),
                     ) {
                         if (busy) {
-                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Color.White)
+                            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = colors.onPrimary)
                         } else {
                             Text("Проверить")
                         }
@@ -993,7 +996,7 @@ internal fun CrimsonDiagnosticsScreen() {
                         onClick = {
                             val text = CrimsonController.buildTextReport(context)
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("CRIMSON Report", text))
+                            cm.setPrimaryClip(ClipData.newPlainText("HELIOS Report", text))
                             Toast.makeText(context, "Отчёт скопирован в буфер", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.size(36.dp),
@@ -1060,7 +1063,7 @@ internal fun WhatsNewDialog(versionName: String, notes: String, onClose: () -> U
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CrimsonShieldLogo(size = 26.dp)
                 Spacer(Modifier.width(10.dp))
-                Text("Что нового в CRIMSON $versionName", fontWeight = FontWeight.Bold)
+                Text("Что нового в HELIOS $versionName", fontWeight = FontWeight.Bold)
             }
         },
         text = {

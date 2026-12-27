@@ -100,7 +100,7 @@ object CrimsonUpdater {
             connectTimeout = 5000
             readTimeout = 5000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "CRIMSON-Android/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("User-Agent", "HELIOS-Android/${BuildConfig.VERSION_NAME}")
         }
         if (conn.responseCode != 200) return null
         val json = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
@@ -189,8 +189,8 @@ object CrimsonUpdater {
         val resultFile = withContext(Dispatchers.IO) {
             try {
                 val dir = File(app.cacheDir, "updates").apply { mkdirs() }
-                val tmpFile = File(dir, "CRIMSON-${info.versionName}.apk.part")
-                val finalFile = File(dir, "CRIMSON-${info.versionName}.apk")
+                val tmpFile = File(dir, "HELIOS-${info.versionName}.apk.part")
+                val finalFile = File(dir, "HELIOS-${info.versionName}.apk")
                 if (tmpFile.exists()) tmpFile.delete()
 
                 val conn = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
@@ -237,7 +237,7 @@ object CrimsonUpdater {
                 // Проверка подписи APK (защита от подмены файла)
                 if (!verifySigningCertMatch(app, tmpFile)) {
                     tmpFile.delete()
-                    throw IllegalStateException("Подпись скачанного APK не совпадает с установленным CRIMSON")
+                    throw IllegalStateException("Подпись скачанного APK не совпадает с установленным HELIOS")
                 }
 
                 if (finalFile.exists()) finalFile.delete()
@@ -289,7 +289,7 @@ object CrimsonUpdater {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
                 Toast.makeText(
                     context,
-                    "Разрешите CRIMSON установку обновлений и нажмите «Установить» ещё раз",
+                    "Разрешите HELIOS установку обновлений и нажмите «Установить» ещё раз",
                     Toast.LENGTH_LONG,
                 ).show()
                 val permIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {

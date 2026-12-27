@@ -73,7 +73,7 @@ data class ParsedCrimsonBundle(
 object CrimsonLinkParser {
     fun parse(raw: String): ParsedCrimsonBundle? {
         val t = raw.trim()
-        if (!t.startsWith("crimson://", ignoreCase = true)) return null
+        if (!t.startsWith("crimson://", ignoreCase = true) && !t.startsWith("helios://", ignoreCase = true)) return null
         return runCatching {
             val payload = t.substringAfter("://").trim()
             val jsonBytes = runCatching {
@@ -367,7 +367,7 @@ object CrimsonPrefs {
     @Volatile
     private var loaded = false
 
-    private val _themeId = MutableStateFlow("crimson")
+    private val _themeId = MutableStateFlow("helios")
     val themeId: StateFlow<String> = _themeId.asStateFlow()
 
     private val _compactHome = MutableStateFlow(false)
@@ -432,7 +432,14 @@ object CrimsonPrefs {
         synchronized(this) {
             if (loaded) return
             val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            _themeId.value = p.getString("theme_id", "crimson") ?: "crimson"
+            val migratedHelios = p.getBoolean("helios_rebrand_theme_v140", false)
+            if (!migratedHelios) {
+                p.edit().putString("theme_id", "helios").putBoolean("helios_rebrand_theme_v140", true).apply()
+                _themeId.value = "helios"
+            } else {
+                val rawTheme = p.getString("theme_id", "helios") ?: "helios"
+                _themeId.value = if (rawTheme == "ash") "helios" else rawTheme
+            }
             _compactHome.value = p.getBoolean("compact_home", false)
             _reducedMotion.value = p.getBoolean("reduced_motion", false)
             _hapticsEnabled.value = p.getBoolean("haptics", true)

@@ -1,7 +1,7 @@
-﻿; CRIMSON Desktop Windows x64 Installer (Inno Setup 6)
-#define MyAppName "CRIMSON"
-#define MyAppVersion "1.3.3"
-#define MyAppPublisher "CRIMSON"
+﻿; HELIOS Desktop Windows x64 Installer (Inno Setup 6)
+#define MyAppName "HELIOS"
+#define MyAppVersion "1.4.0"
+#define MyAppPublisher "HELIOS"
 #define MyAppURL "https://github.com/somnnus0/crimson"
 #define MyAppExeName "CRIMSON.exe"
 
@@ -20,7 +20,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 OutputDir=..\..\dist-win
-OutputBaseFilename=CRIMSON-Setup-v{#MyAppVersion}-x64
+OutputBaseFilename=HELIOS-Setup-v{#MyAppVersion}-x64
 SetupIconFile=..\ui\Assets\crimson.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} v{#MyAppVersion}
@@ -37,7 +37,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Создать ярлык на рабочем столе"; GroupDescription: "Дополнительно:"
-Name: "autostart"; Description: "Запускать CRIMSON вместе с Windows"; GroupDescription: "Дополнительно:"; Flags: unchecked
+Name: "autostart"; Description: "Запускать HELIOS вместе с Windows"; GroupDescription: "Дополнительно:"; Flags: unchecked
 
 [Files]
 Source: "..\..\dist-win\CRIMSON\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
